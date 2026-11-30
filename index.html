@@ -10572,7 +10572,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-1126';
+const APP_VERSION = '2026-11-30-1453';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13282,7 +13282,7 @@ function renderPanelCards(){
   const rows = insumos.filter(i=>{
     if(search && !i.nombre.toLowerCase().includes(search)) return false;
     if(catF && i.categoria!==catF) return false;
-    if(stockF==='bajo' && !(invAplicaFalt(i) && Number(i.cantidad) <= Number(i.stockMin))) return false;
+    if(stockF==='bajo' && !(invAplicaFalt(i) && (Number(i.cantidad) <= 0 || Number(i.cantidad) < Number(i.stockMin)))) return false;
     if(stockF==='faltante' && !(invAplicaFalt(i) && Number(i.cantidad||0)<=0)) return false;
     return true;
   });
@@ -13294,7 +13294,7 @@ function renderPanelCards(){
   const tbody = document.getElementById('panelBody');
   const idxMov = {}; movimientos.forEach(m=>{ if(m.fecha) (idxMov[m.insumoId]=idxMov[m.insumoId]||[]).push(m); });
   tbody.innerHTML = rows.length ? rows.map(i=>{
-    const bajo = invAplicaFalt(i) && Number(i.cantidad) <= Number(i.stockMin);
+    const bajo = invAplicaFalt(i) && (Number(i.cantidad) <= 0 || Number(i.cantidad) < Number(i.stockMin));
     return `
     <tr class="panel-row" data-panelrow="${i.id}">
       <td><strong>${esc(i.nombre)}</strong></td>
@@ -13354,7 +13354,7 @@ function renderInvTops(k){
   const mesAct = todayISO().slice(0,7);
   const nom = id=>{ const i = insumos.find(x=>x.id===id); return i ? i.nombre : '(insumo eliminado)'; };
   const aplica = i=>invAplicaFalt(i);
-  const bajos = insumos.filter(i=>aplica(i) && Number(i.cantidad)<=Number(i.stockMin));
+  const bajos = insumos.filter(i=>aplica(i) && (Number(i.cantidad)<=0 || Number(i.cantidad)<Number(i.stockMin)));
   const agot = insumos.filter(i=>aplica(i) && Number(i.cantidad||0)<=0);
   const side = (kick,big,lbl,sub,tiles)=>`<div class="rd-side"><div class="ps-kick">${kick}</div><div class="ps-big" style="margin-top:14px;">${big}</div><div class="ps-bl">${lbl}</div><div class="ps-bs" style="margin-top:12px;">${sub}</div><div class="rd-ord">${tiles}</div></div>`;
   const row = (n,w,b,col)=>`<div class="rd-row"><span class="n" title="${esc(n)}">${esc(n)}</span><div class="rd-trk"><i style="width:${w}%;${col?'background:'+col:''}"></i></div><b>${b}</b></div>`;
@@ -13552,7 +13552,7 @@ function renderInvDashboard(){
   const faltantesEl = document.getElementById('invFaltantesPie');
   const aplican = insumos.filter(invAplicaFalt);
   const faltantes = aplican.filter(i=>Number(i.cantidad||0)<=0);
-  const bajos = aplican.filter(i=>Number(i.cantidad||0)>0 && Number(i.stockMin||0)>0 && Number(i.cantidad)<=Number(i.stockMin));
+  const bajos = aplican.filter(i=>Number(i.cantidad||0)>0 && Number(i.stockMin||0)>0 && Number(i.cantidad)<Number(i.stockMin));
   const disponibles = aplican.filter(i=>!faltantes.includes(i) && !bajos.includes(i));
   const totalCatalogo = aplican.length;
   if(!totalCatalogo){
@@ -14141,7 +14141,7 @@ function construirInventarioDisponibleHTML(){
   const rows = insumos.filter(i=>{
     if(search && !i.nombre.toLowerCase().includes(search)) return false;
     if(catF && i.categoria!==catF) return false;
-    if(stockF==='bajo' && !(invAplicaFalt(i) && Number(i.cantidad) <= Number(i.stockMin))) return false;
+    if(stockF==='bajo' && !(invAplicaFalt(i) && (Number(i.cantidad) <= 0 || Number(i.cantidad) < Number(i.stockMin)))) return false;
     if(stockF==='faltante' && !(invAplicaFalt(i) && Number(i.cantidad||0)<=0)) return false;
     return true;
   });
@@ -14152,7 +14152,7 @@ function construirInventarioDisponibleHTML(){
 
   const filas = rows.map(i=>{
     const faltante = invAplicaFalt(i) && Number(i.cantidad||0)<=0;
-    const bajo = invAplicaFalt(i) && !faltante && Number(i.cantidad) <= Number(i.stockMin);
+    const bajo = invAplicaFalt(i) && !faltante && Number(i.cantidad) < Number(i.stockMin);
     const colorFila = faltante ? 'color:#E0342A;font-weight:700;' : bajo ? 'color:#D97F0A;font-weight:700;' : '';
     return `<tr>
       <td style="padding:6px 8px;border:1px solid #D6E5E0;font-weight:600;">${esc(i.nombre)}</td>
