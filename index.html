@@ -3795,6 +3795,7 @@
       </div>
     </div>
     <div class="modal-actions">
+      <button class="ghost" id="btnMovEditInsumo" style="margin-right:auto;">✏️ Editar insumo</button>
       <button class="ghost" id="btnCancelMovEdit">Cancelar</button>
       <button class="primary" id="btnSaveMovEdit">Guardar cambios</button>
     </div>
@@ -10572,7 +10573,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-1453';
+const APP_VERSION = '2026-11-30-1530';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -14596,6 +14597,7 @@ function openMovEditModal(id){
   toggleMeEntregadoAField();
   document.getElementById('movEditModalBg').classList.add('active');
 }
+document.getElementById('btnMovEditInsumo').addEventListener('click', ()=>{ const id = document.getElementById('meInsumo').value; if(!id) return; document.getElementById('movEditModalBg').classList.remove('active'); openInsumoModal(id); });
 document.getElementById('btnCancelMovEdit').addEventListener('click', ()=>document.getElementById('movEditModalBg').classList.remove('active'));
 document.getElementById('btnSaveMovEdit').addEventListener('click', async ()=>{
   const m = movimientos.find(x=>x.id===editingMovId);
