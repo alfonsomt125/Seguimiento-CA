@@ -14179,7 +14179,7 @@ function datosPromConsumo(){
   const meses = (+mesHoy.slice(0,4)-+desde.slice(0,4))*12 + (+mesHoy.slice(5,7)-+desde.slice(5,7)) + 1;
   const tot = {}; sal.forEach(m=>{ tot[m.insumoId]=(tot[m.insumoId]||0)+Number(m.cantidad||0); });
   const g = {};
-  insumos.forEach(i=>{ const c=i.categoria||'Sin categoría'; (g[c]=g[c]||[]).push({n:i.nombre,u:i.unidad||'',t:tot[i.id]||0,p:(tot[i.id]||0)/meses}); });
+  insumos.forEach(i=>{ const c=i.categoria||'Sin categoría'; (g[c]=g[c]||[]).push({n:i.nombre,u:i.unidad||'',t:tot[i.id]||0,p:(tot[i.id]||0)/meses,m:i.consumoMensual}); });
   const grupos = Object.keys(g).sort().map(c=>({c, l:g[c].sort((a,b)=>b.p-a.p||a.n.localeCompare(b.n,'es'))}));
   return {meses, desde, grupos};
 }
@@ -14190,7 +14190,7 @@ function htmlPromConsumo(pdf){
   const per = `${mn[+D.desde.slice(5,7)-1]} de ${D.desde.slice(0,4)} hasta hoy · ${D.meses} ${D.meses===1?'mes':'meses'}`;
   const th = 'padding:6px 8px;border:1px solid #D6E5E0;', hd = th+'background:#E9F2EF;text-align:left;font-size:12px;';
   return `<p class="hint" style="margin:0 0 12px;">Total entregado a todos los empleados ÷ meses del periodo (${per}). No incluye ajustes de inventario.</p>`+
-  D.grupos.map(x=>`<h4 style="margin:16px 0 6px;font-size:14px;color:#011632;">${esc(x.c)}</h4><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr><th style="${hd}">Insumo</th><th style="${hd}text-align:center;">Total entregado</th><th style="${hd}text-align:center;">Promedio mensual</th></tr></thead><tbody>${x.l.map(r=>`<tr><td style="${th}">${esc(r.n)}</td><td style="${th}text-align:center;">${fmtProm(r.t)} ${esc(r.u)}</td><td style="${th}text-align:center;font-weight:700;">${fmtProm(r.p)} ${esc(r.u)}</td></tr>`).join('')}</tbody></table>`).join('');
+  D.grupos.map(x=>`<h4 style="margin:16px 0 6px;font-size:14px;color:#011632;">${esc(x.c)}</h4><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr><th style="${hd}">Insumo</th><th style="${hd}text-align:center;">Total entregado</th><th style="${hd}text-align:center;">Consumo mensual (manual)</th><th style="${hd}text-align:center;">Promedio real</th></tr></thead><tbody>${x.l.map(r=>`<tr><td style="${th}">${esc(r.n)}</td><td style="${th}text-align:center;">${fmtProm(r.t)} ${esc(r.u)}</td><td style="${th}text-align:center;">${r.m===undefined||r.m===''||r.m===null?'—':fmtProm(Number(r.m))+' '+esc(r.u)}</td><td style="${th}text-align:center;font-weight:700;">${fmtProm(r.p)} ${esc(r.u)}</td></tr>`).join('')}</tbody></table>`).join('');
 }
 document.getElementById('btnPromConsumo').addEventListener('click', ()=>{ document.getElementById('invPromCont').innerHTML = htmlPromConsumo(); document.getElementById('invPromModalBg').classList.add('active'); });
 document.getElementById('btnInvPromCerrar').addEventListener('click', ()=>document.getElementById('invPromModalBg').classList.remove('active'));
