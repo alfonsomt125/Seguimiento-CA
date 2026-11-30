@@ -255,6 +255,7 @@
   nav.tabs button[data-invview="movtab"]::before{content:"🔁";}
   nav.tabs button[data-aireview="equipos"]::before{content:"❄️";}
   nav.tabs button[data-aireview="reportes"]::before{content:"🗂️";}
+  nav.tabs button[data-aireview="cronograma"]::before{content:"🗓️";}
   nav.tabs button:hover{background:var(--paper-2);color:var(--navy);}
   nav.tabs button.active{background:linear-gradient(135deg,var(--navy-2),var(--navy));color:#fff;box-shadow:0 4px 14px rgba(3,69,155,.32);}
   @media(max-width:760px){
@@ -1352,12 +1353,15 @@
 
   <nav class="tabs">
     <button data-aireview="panel" class="active">Resumen</button>
-    <button data-aireview="equipos">Equipos</button>
     <button data-aireview="reportes">Reportes</button>
+    <button data-aireview="equipos">Equipos</button>
+    <button data-aireview="cronograma">Cronograma</button>
   </nav>
 
   <!-- RESUMEN: KPIs + gráficos + alertas + listado -->
   <section class="view active" id="view-aire-panel">
+    <div id="aireRD"></div>
+    <div id="aireLegacy" style="display:none;">
     <div class="kpis" id="aireKpiRow"></div>
 
     <div class="grid-2">
@@ -1391,6 +1395,7 @@
       <p class="hint" style="margin:0 0 12px;">Candidatos a evaluar para reemplazo por fallas recurrentes. Toca cualquiera para ver su hoja de vida.</p>
       <div id="aireDashTopReportes"></div>
     </div>
+    </div>
 
     <div class="panel" id="aireAlertasPanel" style="display:none;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
@@ -1405,6 +1410,7 @@
         </table>
       </div>
     </div>
+    <div class="panel"><h2>Equipos</h2>
     <div class="filters" style="margin-bottom:14px;">
       <div class="field" style="flex:2;min-width:200px;">
         <label>Buscar</label>
@@ -1435,13 +1441,18 @@
         <tbody id="airePanelBody"></tbody>
       </table>
     </div>
+    </div>
   </section>
 
   <!-- EQUIPOS: tabla completa -->
   <section class="view" id="view-aire-equipos">
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+    <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+      <h2 style="margin:0;">Equipos de aire acondicionado</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="ghost" id="btnExportarAiresExcel">⬇ Exportar a Excel</button>
       <button class="primary" id="btnNewAire2" style="white-space:nowrap;">+ Nuevo equipo</button>
+      </div>
     </div>
     <div class="table-wrap">
       <table>
@@ -1457,6 +1468,20 @@
         </tr></thead>
         <tbody id="aireEquiposBody"></tbody>
       </table>
+    </div>
+    </div>
+  </section>
+
+  <!-- CRONOGRAMA: equipos x meses -->
+  <section class="view" id="view-aire-cronograma">
+    <div class="panel">
+      <h2>Cronograma de mantenimiento preventivo</h2>
+      <div id="aireCronoTop"></div>
+      <div class="filters" style="margin:12px 0;">
+        <div class="field" style="flex:2;min-width:180px;"><label>Buscar</label><input type="text" id="aireCronoSearch" placeholder="Salón o bloque..."></div>
+        <div class="field"><label>Bloque</label><select id="aireCronoBloque"><option value="">Todos</option></select></div>
+      </div>
+      <div id="aireCronoGrid" style="overflow-x:auto;"></div>
     </div>
   </section>
 
@@ -6501,7 +6526,87 @@ function renderAiresAll(){
   renderAireEquiposTable();
   renderAireDashboardCompleto();
   renderAireReportes();
+  renderAireRD();
+  renderAireCrono();
 }
+
+
+/* ===== Aires: Resumen estilo Actividades + Cronograma ===== */
+let aireRDYear = String(new Date().getFullYear()), aireRDSem = 0;
+const AIRE_MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function aireQStats(y){
+  const hoy = todayISO(), act = airesAcondicionados.filter(a=>a.estado!=='De baja');
+  return [0,1,2,3].map(q=>{
+    const ini = `${y}-${String(q*3+1).padStart(2,'0')}-01`, fin = new Date(+y, q*3+3, 0).toISOString().slice(0,10);
+    const fin2 = `${y}-${String(q*3+3).padStart(2,'0')}-${fin.slice(8,10)}`;
+    const cerrado = fin2 < hoy;
+    let p=0,e=0;
+    if(cerrado) act.forEach(a=>{
+      const ciclo = Math.max(1,Math.ceil((a.frecuencia||3)/3));
+      if(q%ciclo!==0) return;
+      p++;
+      if(aireHistorial.some(h=>h.aireId===a.id && h.tipo==='Preventivo' && (h.fechaFin||h.fecha)>=ini && (h.fecha||'')<=fin2)) e++;
+    });
+    return {q,p,e,cerrado,ini,fin:fin2};
+  });
+}
+function aireSel(Q){ const l = aireRDSem===1?Q.slice(0,2):aireRDSem===2?Q.slice(2):Q; const p=l.reduce((t,x)=>t+x.p,0), e=l.reduce((t,x)=>t+x.e,0); return {p,e,pct:p?Math.round(e/p*100):null}; }
+function renderAireRD(){
+  const host = document.getElementById('aireRD'); if(!host) return;
+  const yrs = new Set([String(new Date().getFullYear())]);
+  aireHistorial.forEach(h=>{ if(h.tipo==='Preventivo' && h.fecha) yrs.add(h.fecha.slice(0,4)); });
+  const years = [...yrs].sort();
+  if(!years.includes(aireRDYear)) aireRDYear = years[years.length-1];
+  const Q = aireQStats(aireRDYear), S = aireSel(Q);
+  const eq = airesAcondicionados, act = eq.filter(a=>a.estado!=='De baja');
+  const cnt = {'Al día':0,'Vencido':0,'Sin mantenimiento registrado':0,'De baja':0};
+  eq.forEach(a=>{ cnt[getEstadoMantenimiento(a)]++; });
+  const danados = eq.filter(a=>a.estado==='Dañado').length;
+  const COL = {'Al día':'#2E9E6B','Vencido':'#D64545','Sin mantenimiento registrado':'#F29622','De baja':'#94A3B8'};
+  const tot = eq.length, R_=15.9155; let off=0;
+  const arcs = Object.keys(cnt).filter(k=>cnt[k]).map(k=>{ const l=cnt[k]/tot*100; const x=`<circle cx="21" cy="21" r="${R_}" fill="none" stroke="${COL[k]}" stroke-width="5" stroke-dasharray="${Math.max(l-0.6,0.1)} ${100-Math.max(l-0.6,0.1)}" stroke-dashoffset="${-off}" transform="rotate(-90 21 21)"/>`; off+=l; return x; }).join('');
+  const donut = tot ? `<div class="rd-don"><svg viewBox="0 0 42 42" width="118" height="118"><circle cx="21" cy="21" r="${R_}" fill="none" stroke="#E5EEF9" stroke-width="5"/>${arcs}<text x="21" y="23" text-anchor="middle" font-size="8" font-weight="700" fill="#011632">${tot}</text></svg><div class="rd-lg">${Object.keys(cnt).filter(k=>cnt[k]).map(k=>`<div><i style="background:${COL[k]}"></i>${k==='Sin mantenimiento registrado'?'Sin mantenimiento':k}<span>${cnt[k]}</span></div>`).join('')}</div></div>` : '<p class="empty">Sin equipos.</p>';
+  const maxP = Math.max(1,...Q.map(x=>x.p));
+  const cols = `<div class="rd-col">${Q.map(x=>{ const pc = x.cerrado&&x.p?Math.round(x.e/x.p*100):null; return `<div title="${x.e} de ${x.p}"><em>${pc===null?'—':pc+'%'}</em><i style="height:${pc===null?2:pc*0.78}%${(aireRDSem===1&&x.q>1)||(aireRDSem===2&&x.q<2)?';opacity:.25':''}"></i>T${x.q+1}</div>`; }).join('')}</div>`;
+  const bl = {}; act.forEach(a=>{ const b=a.bloque||'Sin bloque'; (bl[b]=bl[b]||{n:0,ok:0}).n++; if(getEstadoMantenimiento(a)==='Al día') bl[b].ok++; });
+  const blRows = Object.keys(bl).sort().map(b=>{ const x=bl[b], pc=Math.round(x.ok/x.n*100); return `<div class="rd-row"><span class="n" title="${esc(b)}">${esc(b)}</span><div class="rd-trk"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>`; }).join('') || '<p class="empty">Sin datos.</p>';
+  const corr = {}; aireHistorial.filter(h=>h.tipo==='Correctivo' && (h.fecha||'').slice(0,4)===aireRDYear).forEach(h=>{ corr[h.aireId]=(corr[h.aireId]||0)+1; });
+  const top = Object.entries(corr).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,n])=>{ const a=eq.find(x=>x.id===id); return a?`<div class="rd-row rd-pick" data-airedet="${esc(id)}"><span class="n" title="${esc(a.ubicacion||'')}">${esc(a.ubicacion||'—')}</span><div class="rd-trk"><i style="width:${n/Math.max(...Object.values(corr))*100}%;background:#F29622"></i></div><b>${n}</b></div>`:''; }).join('') || '<p class="empty">Sin correctivos en el año.</p>';
+  const subT = Q.map(x=>x.cerrado&&x.p?`T${x.q+1} ${Math.round(x.e/x.p*100)}%`:'').filter(Boolean).join(' · ');
+  const pill = (a,l,on,at)=>`<button class="year-pill${on?' active':''}" ${at}>${l}</button>`;
+  host.innerHTML = `<div class="year-pills-wrap"><div class="year-pills">${years.map(y=>pill(0,y,y===aireRDYear,`data-aryear="${y}"`)).join('')}</div><div class="year-pills">${[['Año',0],['1.er sem.',1],['2.º sem.',2]].map(([l,v])=>pill(0,l,aireRDSem===v,`data-arsem="${v}"`)).join('')}</div></div>
+  <div class="rd"><div class="rd-side"><div class="ps-kick">Aires acondicionados</div><div class="ps-big" style="margin-top:14px;">${S.pct===null?'—':S.pct+'%'}</div><div class="ps-bl">Cumplimiento preventivo ${aireRDYear}</div><div class="ps-bs" style="margin-top:12px;">${S.p?`<b>${S.e}</b> de <b>${S.p}</b> ejecutados`:'Sin periodos cerrados'}<br>${subT}</div><div class="rd-ord"><button class="v" data-arjump="1"><b>${cnt['Vencido']}</b><span>Vencidos</span></button><button data-arjump="2"><b>${danados}</b><span>Dañados</span></button></div></div>
+  <div class="rd-main"><div class="rd-c"><h3>ESTADO DE LOS EQUIPOS</h3>${donut}</div><div class="rd-c"><h3>CUMPLIMIENTO POR TRIMESTRE</h3>${cols}</div><div class="rd-c"><h3>AL DÍA POR BLOQUE</h3>${blRows}</div><div class="rd-c"><h3>MÁS CORRECTIVOS ${aireRDYear}</h3>${top}</div></div></div>`;
+  host.querySelectorAll('[data-aryear]').forEach(b=>b.onclick=()=>{aireRDYear=b.dataset.aryear;renderAireRD();renderAireCrono();});
+  host.querySelectorAll('[data-arsem]').forEach(b=>b.onclick=()=>{aireRDSem=+b.dataset.arsem;renderAireRD();});
+  host.querySelectorAll('[data-airedet]').forEach(b=>b.onclick=()=>openAireDetail(b.dataset.airedet));
+  host.querySelectorAll('[data-arjump]').forEach(b=>b.onclick=()=>{ if(b.dataset.arjump==='1'){ const el=document.getElementById('aireAlertasPanel'); if(el&&el.style.display!=='none') el.scrollIntoView({behavior:'smooth'}); } else { const e=document.getElementById('aireEstadoFiltro'); if(e){e.value='Dañado'; e.dispatchEvent(new Event('change'));} document.getElementById('aireSearch').scrollIntoView({behavior:'smooth'}); } });
+}
+function renderAireCrono(){
+  const g = document.getElementById('aireCronoGrid'); if(!g) return;
+  const y = aireRDYear, q = (document.getElementById('aireCronoSearch').value||'').toLowerCase(), bf = document.getElementById('aireCronoBloque').value;
+  const sb = document.getElementById('aireCronoBloque'), prev = sb.value;
+  const bls = [...new Set(airesAcondicionados.map(a=>a.bloque).filter(Boolean))].sort();
+  if(sb.options.length!==bls.length+1){ sb.innerHTML='<option value="">Todos</option>'+bls.map(b=>`<option>${esc(b)}</option>`).join(''); sb.value=prev; }
+  const Q = aireQStats(y), hoy = todayISO();
+  document.getElementById('aireCronoTop').innerHTML = `<p class="hint" style="margin:0;">${y} · ✓ mantenimiento preventivo hecho en el mes · ✗ sin hacer (mes ya pasado) · cumplimiento por trimestre cerrado: ${Q.map(x=>x.cerrado&&x.p?`T${x.q+1} <b>${Math.round(x.e/x.p*100)}%</b>`:`T${x.q+1} —`).join(' · ')}</p>`;
+  const lst = airesAcondicionados.filter(a=>a.estado!=='De baja' && (!bf||a.bloque===bf) && (!q||((a.ubicacion||'')+' '+(a.bloque||'')).toLowerCase().includes(q))).sort((a,b)=>(a.bloque||'').localeCompare(b.bloque||'')||(a.ubicacion||'').localeCompare(b.ubicacion||'',undefined,{numeric:true}));
+  const th = AIRE_MES.map((m,i)=>`<th style="text-align:center;padding:6px 4px;${i%3===0&&i?'border-left:2px solid #d5dcea;':''}">${m}</th>`).join('');
+  const rows = lst.map(a=>{
+    const cells = AIRE_MES.map((m,i)=>{
+      const ini=`${y}-${String(i+1).padStart(2,'0')}-01`, fin=`${y}-${String(i+1).padStart(2,'0')}-31`;
+      const ok = aireHistorial.some(h=>h.aireId===a.id && h.tipo==='Preventivo' && (h.fecha||'')<=fin && (h.fechaFin||h.fecha)>=ini);
+      const pasado = fin < hoy.slice(0,8)+'01' || (y<hoy.slice(0,4));
+      const sep = i%3===0&&i?'border-left:2px solid #d5dcea;':'';
+      return `<td style="text-align:center;padding:5px 4px;${sep}${ok?'color:#2E9E6B;font-weight:700;':pasado?'color:#e0b4b4;':'color:#cbd5e1;'}">${ok?'✓':pasado?'✗':'·'}</td>`;
+    }).join('');
+    return `<tr class="clickable" data-airedet="${esc(a.id)}"><td style="white-space:nowrap;">${esc(a.ubicacion||'—')}</td><td>${esc(a.bloque||'')}</td>${cells}</tr>`;
+  }).join('') || '<tr><td colspan="14" class="empty">Sin equipos.</td></tr>';
+  g.innerHTML = `<table style="min-width:640px;"><thead><tr><th>Salón</th><th>Bloque</th>${th}</tr></thead><tbody>${rows}</tbody></table>`;
+  g.querySelectorAll('[data-airedet]').forEach(r=>r.onclick=()=>openAireDetail(r.dataset.airedet));
+}
+document.getElementById('aireCronoSearch').addEventListener('input',renderAireCrono);
+document.getElementById('aireCronoBloque').addEventListener('change',renderAireCrono);
 
 /* ============================================================
    DASHBOARD DE AIRES ACONDICIONADOS
@@ -10443,7 +10548,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-26-1504';
+const APP_VERSION = '2026-11-30-0834';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
