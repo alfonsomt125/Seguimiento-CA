@@ -1000,6 +1000,7 @@
   #topBar #btnCfg,#topBar #btnSalir{position:static;width:auto;height:30px;border-radius:8px;padding:0 12px;font-size:12px;font-weight:500;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;box-shadow:none;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;}
   #topBar #btnSalir[style*="display: none"],#topBar #btnSalir[style*="display:none"]{display:none;}
   #topBar #btnCfg:hover,#topBar #btnSalir:hover{background:#F29622;border-color:#F29622;color:#011632;}
+  #topBar{justify-content:flex-end;}#topBar #btnCfg,#topBar #btnSalir{width:32px;padding:0;justify-content:center;font-size:16px;}
   @media(max-width:700px){.tb-t{display:none;}#topBar{justify-content:flex-end;padding:0 10px;}#topBar #btnCfg,#topBar #btnSalir{position:static;font-size:12px;padding:0 10px;}}
   #cfgOv{position:fixed;inset:0;background:rgba(1,22,50,.45);z-index:200;display:none;}
   #cfgPan{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);background:#fff;z-index:201;box-shadow:-10px 0 30px rgba(1,22,50,.2);display:none;flex-direction:column;font-family:inherit;}
@@ -1137,7 +1138,7 @@
   </div>
   </div>
 </div>
-<div id="topBar"><span class="tb-t">Bitácora de Seguimiento</span><span class="tb-r"><button id="btnCfg" type="button" title="Configuración" aria-label="Configuración">⚙ Configuración</button><button id="btnSalir" style="display:none;" title="Cerrar sesión">Cerrar sesión</button></span></div>
+<div id="topBar"><span class="tb-r"><button id="btnCfg" type="button" title="Configuración" aria-label="Configuración">⚙</button><button id="btnSalir" style="display:none;" title="Cerrar sesión" aria-label="Cerrar sesión"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button></span></div>
 
 <div class="loading-screen" id="loadingScreen">Cargando bitácora…</div>
 
@@ -10574,7 +10575,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-1006';
+const APP_VERSION = '2026-11-30-1009';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
