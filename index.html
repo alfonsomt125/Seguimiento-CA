@@ -1953,6 +1953,7 @@
   <!-- ===================== SUB-MÓDULO: RECIBIDOS A SATISFACCIÓN ===================== -->
   <div id="mantSubRecibidos" style="display:none;">
   <button class="module-back" data-mantback="1">← Seguimiento de Mantenimiento</button>
+  <div id="rsRD"></div>
   <div class="panel">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
       <h2 style="margin:0;">Actas de entrega y recibo a satisfacción</h2>
@@ -1964,6 +1965,7 @@
     <div class="filters" style="margin-bottom:14px;">
       <div class="field" style="flex:2;min-width:200px;"><label>Buscar</label><input type="text" id="rsBuscar" placeholder="Número, convenio/contrato, empresa..."></div>
     </div>
+    <div class="year-pills" id="rsChips" style="margin-bottom:14px;"><button class="year-pill active" data-rsf="">Todas</button><button class="year-pill" data-rsf="sin">Sin firmar</button><button class="year-pill" data-rsf="parcial">Parciales</button></div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Número</th><th>Tipo</th><th>Nombre</th><th>Empresa</th><th>Fecha acta</th><th>Recibido</th><th>Firma</th><th></th></tr></thead>
@@ -10548,7 +10550,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-0834';
+const APP_VERSION = '2026-11-30-0947';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -12669,9 +12671,31 @@ function rsPlazoTexto(ini, fin){
   const p = rsPlazo(ini, fin);
   return p ? `${p.meses} mes(es) y ${p.dias} día(s) — ${p.total} días en total` : '';
 }
+let rsYear = String(new Date().getFullYear()), rsFiltro = '';
+function renderRSResumen(){
+  const host = document.getElementById('rsRD'); if(!host) return;
+  const yOf = a=>(a.fechaActa||a.createdAt||'').slice(0,4);
+  const all = recibidosSatisfaccion.filter(a=>!a.eliminada);
+  const years = [...new Set([String(new Date().getFullYear()),...all.map(yOf).filter(Boolean)])].sort();
+  if(!years.includes(rsYear)) rsYear = years[years.length-1];
+  const L = all.filter(a=>yOf(a)===rsYear), fir = L.filter(a=>a.firmado).length, pen = L.length-fir, par = L.filter(a=>a.alcance==='Parcial').length;
+  const R_=15.9155, l=L.length?fir/L.length*100:0;
+  const donut = L.length ? `<div class="rd-don"><svg viewBox="0 0 42 42" width="118" height="118"><circle cx="21" cy="21" r="${R_}" fill="none" stroke="#F29622" stroke-width="5"/><circle cx="21" cy="21" r="${R_}" fill="none" stroke="#2E9E6B" stroke-width="5" stroke-dasharray="${l} ${100-l}" transform="rotate(-90 21 21)"/><text x="21" y="23" text-anchor="middle" font-size="8" font-weight="700" fill="#011632">${L.length}</text></svg><div class="rd-lg"><div><i style="background:#2E9E6B"></i>Firmadas<span>${fir}</span></div><div><i style="background:#F29622"></i>Pendientes<span>${pen}</span></div></div></div>` : '<p class="empty">Sin actas en el año.</p>';
+  const m = new Array(12).fill(0); L.forEach(a=>{ const d=a.fechaActa; if(d) m[+d.slice(5,7)-1]++; });
+  const mx = Math.max(1,...m), mh = new Date().getFullYear()+''===rsYear ? new Date().getMonth() : -1;
+  const cols = `<div class="rd-col">${m.map((n,i)=>`<div class="${i===mh?'hoy':''}"><em>${n||''}</em><i style="height:${n/mx*78}%"></i>${AIRE_MES[i][0]}</div>`).join('')}</div>`;
+  host.innerHTML = `<div class="year-pills-wrap"><div class="year-pills">${years.map(y=>`<button class="year-pill${y===rsYear?' active':''}" data-rsy="${y}">${y}</button>`).join('')}</div></div>
+  <div class="rd"><div class="rd-side"><div class="ps-kick">Recibidos a satisfacción</div><div class="ps-big" style="margin-top:14px;">${L.length}</div><div class="ps-bl">Actas en ${rsYear}</div><div class="ps-bs" style="margin-top:12px;"><b>${fir}</b> firmadas · <b>${pen}</b> pendientes<br><b>${L.length-par}</b> completas · <b>${par}</b> parciales</div><div class="rd-ord"><button class="v" data-rsjump="sin"><b>${pen}</b><span>Sin firmar</span></button><button data-rsjump="parcial"><b>${par}</b><span>Parciales</span></button></div></div>
+  <div class="rd-main"><div class="rd-c"><h3>FIRMADAS VS. PENDIENTES</h3>${donut}</div><div class="rd-c"><h3>ACTAS POR MES</h3>${cols}</div></div></div>`;
+  host.querySelectorAll('[data-rsy]').forEach(b=>b.onclick=()=>{rsYear=b.dataset.rsy;renderRecibidos();});
+  host.querySelectorAll('[data-rsjump]').forEach(b=>b.onclick=()=>{rsFiltro=b.dataset.rsjump;renderRecibidos();document.getElementById('rsChips').scrollIntoView({behavior:'smooth'});});
+}
+document.querySelectorAll('#rsChips [data-rsf]').forEach(b=>b.addEventListener('click',()=>{rsFiltro=b.dataset.rsf;renderRecibidos();}));
 function renderRecibidos(){
+  renderRSResumen();
+  document.querySelectorAll('#rsChips [data-rsf]').forEach(b=>b.classList.toggle('active',b.dataset.rsf===rsFiltro));
   const q = normName(document.getElementById('rsBuscar').value);
-  const filas = recibidosSatisfaccion.filter(a=>!a.eliminada && (!q || normName([a.numero,a.nombre,a.empresa,a.tipo].join(' ')).includes(q)))
+  const filas = recibidosSatisfaccion.filter(a=>!a.eliminada && (a.fechaActa||a.createdAt||'').slice(0,4)===rsYear && (!rsFiltro || (rsFiltro==='sin'?!a.firmado:a.alcance==='Parcial')) && (!q || normName([a.numero,a.nombre,a.empresa,a.tipo].join(' ')).includes(q)))
     .sort((a,b)=>b.numero.localeCompare(a.numero));
   document.getElementById('rsBody').innerHTML = filas.length ? filas.map(a=>`<tr>
     <td><strong>${esc(a.numero)}</strong></td><td>${esc(a.tipo)}</td><td>${esc(a.nombre)}</td><td>${esc(a.empresa)||'—'}</td>
