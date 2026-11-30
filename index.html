@@ -1779,14 +1779,16 @@
     </nav>
 
     <section class="view active" id="view-mapa-extintores">
-      <div class="panel">
-        <h2>Seguimiento de recarga de extintores</h2>
-        <p class="hint" style="margin:10px 0 8px;">Cantidad por tipo — toca uno para filtrar todo lo de abajo (y el mapa) solo por ese tipo:</p>
-        <div class="year-pills" id="extintoresConteoPorTipo" style="margin-bottom:14px;"></div>
-        <div class="kpis" id="extintoresKpiRow"></div>
-        <p class="hint" style="margin:14px 0 8px;">Ordenados del más urgente al menos urgente. Toca uno para editarlo.</p>
-        <div id="extintoresVencimientosLista"></div>
+      <div class="rd">
+        <div class="rd-side"><div class="ps-kick">Extintores</div><div class="ps-big" id="extBig" style="margin-top:14px;">—</div><div class="ps-bl">Con recarga vigente</div><div class="ps-bs" style="margin-top:12px;" id="extSub"></div>
+          <div class="rd-ord"><button class="v"><b id="extVenc">0</b><span>Vencidos</span></button><button><b id="extPor">0</b><span>Por vencer</span></button></div></div>
+        <div class="rd-main">
+          <div class="rd-c"><h3>ESTADO DE RECARGA</h3><div id="extDonut"></div></div>
+          <div class="rd-c"><h3>POR TIPO</h3><p class="hint" style="margin:0 0 8px;">Toca uno para filtrar la lista y el mapa.</p><div class="year-pills" id="extintoresConteoPorTipo"></div></div>
+          <div class="rd-c w"><h3>PRÓXIMOS A VENCER</h3><p class="hint" style="margin:0 0 8px;">Del más urgente al menos urgente. Toca uno para editarlo.</p><div id="extintoresVencimientosLista"></div></div>
+        </div>
       </div>
+      <div class="kpis" id="extintoresKpiRow" style="display:none;"></div>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:2px;">
           <h2 style="margin:0;">Extintores por tipo</h2>
@@ -8234,6 +8236,12 @@ function renderVencimientosExtintores(){
     <div class="kpi"><div class="num" style="color:var(--gray);">${sinFecha.length}</div><div class="lbl">Sin fecha registrada</div></div>
   `;
 
+  { const vig = base.filter(e=>estadoVencimientoExtintor(e.fecha)==='vigente').length, n = base.length, R_=15.9155; let off=0;
+    document.getElementById('extBig').textContent = n ? Math.round(vig/n*100)+'%' : '—';
+    document.getElementById('extSub').innerHTML = n ? `<b>${vig}</b> de <b>${n}</b> extintores` : 'Sin extintores marcados';
+    document.getElementById('extVenc').textContent = vencidos.length; document.getElementById('extPor').textContent = porVencer.length;
+    const seg = [['Vigentes',vig,'#2E9E6B'],['Por vencer',porVencer.length,'#F29622'],['Vencidos',vencidos.length,'#D64545'],['Sin fecha',sinFecha.length,'#94A3B8']].filter(x=>x[1]);
+    document.getElementById('extDonut').innerHTML = n ? `<div class="rd-don"><svg viewBox="0 0 42 42" width="118" height="118"><circle cx="21" cy="21" r="${R_}" fill="none" stroke="#E5EEF9" stroke-width="5"/>${seg.map(x=>{const l=x[1]/n*100;const c=`<circle cx="21" cy="21" r="${R_}" fill="none" stroke="${x[2]}" stroke-width="5" stroke-dasharray="${Math.max(l-0.6,0.1)} ${100-Math.max(l-0.6,0.1)}" stroke-dashoffset="${-off}" transform="rotate(-90 21 21)"/>`;off+=l;return c;}).join('')}<text x="21" y="23" text-anchor="middle" font-size="8" font-weight="700" fill="#011632">${n}</text></svg><div class="rd-lg">${seg.map(x=>`<div><i style="background:${x[2]}"></i>${x[0]}<span>${x[1]}</span></div>`).join('')}</div></div>` : '<p class="empty">Aún no has marcado ningún extintor.</p>'; }
   const orden = {'vencido':0, 'por-vencer':1, 'sin-fecha':2, 'vigente':3};
   const ordenados = [...base].sort((a,b)=>{
     const eA = estadoVencimientoExtintor(a.fecha), eB = estadoVencimientoExtintor(b.fecha);
@@ -10550,7 +10558,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-0947';
+const APP_VERSION = '2026-11-30-0953';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
