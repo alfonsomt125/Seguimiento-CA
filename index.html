@@ -3128,6 +3128,10 @@
         <select id="movAllFiltroInsumo"><option value="">Todos</option></select>
       </div>
       <div class="field">
+        <label>Grupo</label>
+        <select id="movAllFiltroGrupo"><option value="">Todos</option></select>
+      </div>
+      <div class="field">
         <label>Tipo</label>
         <select id="movAllFiltroTipo"><option value="">Todos</option><option value="entrada">Entradas</option><option value="salida">Salidas</option></select>
       </div>
@@ -10568,7 +10572,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-1013';
+const APP_VERSION = '2026-11-30-1126';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -14429,12 +14433,18 @@ function movimientosFiltrados(){
   perSel.innerHTML = '<option value="">Todos</option>' + personas.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
   if(personas.includes(perPrev)) perSel.value = perPrev;
   const perF = perSel.value;
+  const grSel = document.getElementById('movAllFiltroGrupo'), grPrev = grSel.value;
+  const grupos = [...new Set(insumos.map(i=>i.categoria||'Sin categoría'))].sort((a,b)=>a.localeCompare(b,'es'));
+  grSel.innerHTML = '<option value="">Todos</option>' + grupos.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  if(grupos.includes(grPrev)) grSel.value = grPrev;
+  const idsG = grSel.value ? new Set(insumos.filter(i=>(i.categoria||'Sin categoría')===grSel.value).map(i=>i.id)) : null;
   const desdeF = document.getElementById('movAllDesde').value;
   const hastaF = document.getElementById('movAllHasta').value;
   const qB = trabSinTilde(document.getElementById('movAllBuscar').value);
   const idsB = qB ? new Set(insumos.filter(i=>trabSinTilde(i.nombre).includes(qB)).map(i=>i.id)) : null;
   const rows = movimientos.filter(m=>{
     if(idsB && !idsB.has(m.insumoId)) return false;
+    if(idsG && !idsG.has(m.insumoId)) return false;
     if(insF && m.insumoId!==insF) return false;
     if(tipoF && m.tipo!==tipoF) return false;
     if(perF && (m.entregadoA||'').trim()!==perF) return false;
@@ -14538,7 +14548,7 @@ document.getElementById('btnMovPdf').addEventListener('click', ()=>{
     <script>window.onload=()=>window.print()<\/script></body></html>`);
   win.document.close();
 });
-['movAllFiltroPersona','movAllDesde','movAllHasta'].forEach(id=>document.getElementById(id).addEventListener('change', renderMovimientosAllTable));
+['movAllFiltroGrupo','movAllFiltroPersona','movAllDesde','movAllHasta'].forEach(id=>document.getElementById(id).addEventListener('change', renderMovimientosAllTable));
 
 let resignEntregaId = null;
 
