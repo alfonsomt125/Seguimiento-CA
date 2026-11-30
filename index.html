@@ -3158,6 +3158,7 @@
     </details>
   </section>
   <section class="view" id="view-inv-activos">
+  <div id="afRD"></div>
   <div class="panel">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
       <h2 style="margin:0;">Inventario de activos fijos por espacio</h2>
@@ -3167,7 +3168,6 @@
       <div class="field" style="flex:2;min-width:200px;"><label>Buscar espacio o activo</label><input type="text" id="afBuscar" placeholder="Ej: 2A, laboratorio, escritorio..."></div>
       <div class="field"><label>Bloque</label><select id="afBloqueFiltro"><option value="">Todos</option></select></div>
     </div>
-    <div class="kpis" id="afKpis"></div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Espacio</th><th>Bloque</th><th>Aires</th><th>Otros activos</th><th></th></tr></thead>
@@ -10567,7 +10567,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-0954';
+const APP_VERSION = '2026-11-30-1001';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -12580,10 +12580,15 @@ function renderActivosFijos(){
     return normName(e.nombre+' '+e.bloque).includes(q) || activosFijos.some(x=>x.espacio===e.key && normName(x.nombre+' '+(x.categoria||'')).includes(q));
   });
   const totalAct = activosFijos.reduce((n,x)=>n+Number(x.cantidad||0),0);
-  document.getElementById('afKpis').innerHTML = `
-    <div class="kpi"><div class="num">${espacios.length}</div><div class="lbl">Espacios</div></div>
-    <div class="kpi"><div class="num">${airesAcondicionados.length}</div><div class="lbl">Aires</div></div>
-    <div class="kpi"><div class="num">${totalAct}</div><div class="lbl">Otros activos</div></div>`;
+  { const pb = {}; espacios.forEach(e=>{ const b=e.bloque||'Sin bloque'; (pb[b]=pb[b]||{e:0,a:0}).e++; pb[b].a += afAires(e.key).length; });
+    const mx = Math.max(1,...Object.values(pb).map(x=>x.a));
+    const bRows = Object.keys(pb).sort().map(b=>`<div class="rd-row rd-pick${bf===b?' sel':''}" data-afb="${esc(b==='Sin bloque'?'':b)}"><span class="n" title="${esc(b)}">${esc(b)}</span><div class="rd-trk"><i style="width:${pb[b].a/mx*100}%"></i></div><b>${pb[b].a}</b></div>`).join('') || '<p class="empty">Sin datos.</p>';
+    const cat = {}; activosFijos.forEach(x=>{ const c=x.categoria||x.nombre||'Otros'; cat[c]=(cat[c]||0)+Number(x.cantidad||0); });
+    const cE = Object.entries(cat).sort((a,b)=>b[1]-a[1]).slice(0,6), cm = Math.max(1,...cE.map(x=>x[1]));
+    const cRows = cE.map(([c,n])=>`<div class="rd-row"><span class="n" title="${esc(c)}">${esc(c)}</span><div class="rd-trk"><i style="width:${n/cm*100}%;background:#F29622"></i></div><b>${n}</b></div>`).join('') || '<p class="empty">Aún no hay otros activos registrados.</p>';
+    document.getElementById('afRD').innerHTML = `<div class="rd"><div class="rd-side"><div class="ps-kick">Activos fijos</div><div class="ps-big" style="margin-top:14px;">${espacios.length}</div><div class="ps-bl">Espacios inventariados</div><div class="ps-bs" style="margin-top:12px;">${Object.keys(pb).length} bloques</div><div class="rd-ord"><button><b>${airesAcondicionados.length}</b><span>Aires</span></button><button><b>${totalAct}</b><span>Otros activos</span></button></div></div>
+    <div class="rd-main"><div class="rd-c"><h3>AIRES POR BLOQUE</h3><p class="hint" style="margin:0 0 8px;">Toca un bloque para filtrar la lista.</p>${bRows}</div><div class="rd-c"><h3>OTROS ACTIVOS POR CATEGORÍA</h3>${cRows}</div></div></div>`;
+    document.querySelectorAll('#afRD [data-afb]').forEach(r=>r.onclick=()=>{ selB.value = (bf===r.dataset.afb)?'':r.dataset.afb; renderActivosFijos(); }); }
   document.getElementById('afEspaciosBody').innerHTML = filas.length ? filas.map(e=>{
     const nAct = activosFijos.filter(x=>x.espacio===e.key).reduce((n,x)=>n+Number(x.cantidad||0),0);
     return `<tr><td><strong>${esc(e.nombre)}</strong></td><td>${esc(e.bloque)||'—'}</td><td>${afAires(e.key).length}</td><td>${nAct}</td>
