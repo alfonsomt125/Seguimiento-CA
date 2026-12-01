@@ -2764,6 +2764,11 @@
     <p class="hint" id="cuadreLateInfo" style="margin:0 0 10px;"></p>
     <div class="field"><label>Insumo</label><input type="text" id="cuadreLateIns" list="cuadreLateList" placeholder="Escribe o elige el insumo" autocomplete="off"><datalist id="cuadreLateList"></datalist></div>
     <div class="field"><label>Cantidad que apareció (usa negativo para restar)</label><input type="number" id="cuadreLateCant" step="any" inputmode="decimal"></div>
+    <div class="field"><label>¿Se lo entregaste a alguien? (opcional)</label><select id="cuadreLatePers"></select></div>
+    <div id="cuadreLatePersBox" style="display:none;">
+      <div class="field"><label>Fecha de la entrega</label><input type="date" id="cuadreLateFecha"></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:0 0 10px;"><input type="checkbox" id="cuadreLateYa" checked style="margin-top:3px;"> Ya estaba descontado por el ajuste del cuadre (explica el faltante); no restar del stock otra vez</label>
+    </div>
     <div class="field"><label>Nota (opcional)</label><input type="text" id="cuadreLateNota" placeholder="Ej: baterías encontradas en bodega 2"></div>
     <div class="modal-actions"><button class="ghost" id="btnCuadreLateX">Cancelar</button><button class="primary" id="btnCuadreLateOk">Registrar</button></div>
   </div></div>
@@ -10632,7 +10637,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-01-1139';
+const APP_VERSION = '2026-12-01-1141';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13794,7 +13799,7 @@ function renderCuadreRep(sn){
   document.getElementById('cuadreRepCont').innerHTML = `<p class="hint" style="margin:0 0 10px;">Conteo del ${fmtDate(sn.fecha)}${sn.responsable?' · '+esc(sn.responsable):''}${sn.live?'':' · el stock ya quedó igual a lo contado'}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">${chip(falt.length,'Con faltante','#D64545')}${chip(sobr.length,'Con sobrante','#B36B0C')}${chip(sn.cuadran,'Cuadran','#2E9E6B')}${chip(nvs.length,'Nuevos (no estaban)','#03459B')}${chip(sn.sin,'Sin contar','var(--gray)')}</div>`+
   (des.length ? cqAgrupa(des).map(g=>`<h4 style="margin:14px 0 4px;font-size:14px;color:var(--navy);">${esc(g.c)}</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Insumo</th><th style="${th}">Sistema</th><th style="${th}">Contado</th><th style="${th}">Diferencia</th></tr></thead><tbody>${g.l.map(x=>`<tr><td style="${td}">${esc(x.i.nombre)}</td><td style="${td}">${cqN(x.i.cantidad)} ${esc(x.i.unidad||'')}</td><td style="${td}">${cqN(x.c)} ${esc(x.i.unidad||'')}</td><td style="${td}">${cqDifHtml(x.d)}</td></tr>`).join('')}</tbody></table>`).join('') : (nvs.length ? '' : '<p class="empty">No hay descuadres en lo contado.</p>'))+
   (nvs.length ? `<h4 style="margin:18px 0 4px;font-size:14px;color:var(--navy);">Insumos nuevos · no estaban en el sistema</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${th}">Insumo</th><th style="${th}">Categoría</th><th style="${th}">Cantidad encontrada</th></tr></thead><tbody>${nvs.map(n=>`<tr><td style="${td}">${esc(n.nombre)}</td><td style="${td}">${esc(n.categoria)}</td><td style="${td}"><b style="color:#03459B;">+${cqN(n.c)} ${esc(n.unidad||'')}</b></td></tr>`).join('')}</tbody></table>` : '')+
-  ((sn.corr||[]).length ? `<h4 style="margin:18px 0 4px;font-size:14px;color:var(--navy);">Correcciones posteriores</h4>${sn.corr.map(c=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;">${fmtDate(c.fecha)} · <b>${esc(c.nombre)}</b> ${c.delta>0?'+':''}${cqN(c.delta)} ${esc(c.unidad||'')}${c.nota?' · '+esc(c.nota):''}</div>`).join('')}` : '');
+  ((sn.corr||[]).length ? `<h4 style="margin:18px 0 4px;font-size:14px;color:var(--navy);">Correcciones posteriores</h4>${sn.corr.map(c=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;">${fmtDate(c.fecha)} · <b>${esc(c.nombre)}</b> ${c.para ? 'entregado a '+esc(c.para)+': '+cqN(c.cant)+' '+esc(c.unidad||'')+(c.ya?' (ya descontado en el ajuste)':'') : (c.delta>0?'+':'')+cqN(c.delta)+' '+esc(c.unidad||'')}${c.nota?' · '+esc(c.nota):''}</div>`).join('')}` : '');
   document.getElementById('btnCuadreAjustar').style.display = sn.live && (des.length||nvs.length) ? '' : 'none';
   document.getElementById('btnCuadreRepPDF').style.display = (des.length||nvs.length) ? '' : 'none';
   document.getElementById('btnCuadreLate').style.display = (!sn.live && sn.id) ? '' : 'none';
@@ -13854,14 +13859,38 @@ document.getElementById('btnCuadreLate').addEventListener('click', ()=>{
   document.getElementById('cuadreLateInfo').textContent = `Se suma al ajuste del conteo del ${fmtDate(cqRepActual.fecha)}: cambia el stock actual, registra el movimiento y queda anotado en este reporte.`;
   document.getElementById('cuadreLateList').innerHTML = [...insumos].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(i=>`<option value="${esc(i.nombre)}">`).join('');
   ['cuadreLateIns','cuadreLateCant','cuadreLateNota'].forEach(x=>document.getElementById(x).value='');
+  document.getElementById('cuadreLatePers').innerHTML = '<option value="">— No, solo corregir el ajuste —</option>' + [...trabajadores].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(t=>`<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join('');
+  document.getElementById('cuadreLatePersBox').style.display = 'none'; document.getElementById('cuadreLateFecha').value = cqRepActual.fecha;
   document.getElementById('cuadreLateBg').classList.add('active');
 });
+document.getElementById('cuadreLatePers').addEventListener('change', e=>{ document.getElementById('cuadreLatePersBox').style.display = e.target.value ? 'block' : 'none'; });
 document.getElementById('btnCuadreLateX').addEventListener('click', ()=>document.getElementById('cuadreLateBg').classList.remove('active'));
 document.getElementById('btnCuadreLateOk').addEventListener('click', async ()=>{
   const sn = (cuadreInv.historial||[]).find(x=>cqRepActual && x.id===cqRepActual.id); if(!sn) return;
   const nom = normName(document.getElementById('cuadreLateIns').value), ins = insumos.find(i=>normName(i.nombre)===nom);
   const d = Number(document.getElementById('cuadreLateCant').value), nota = document.getElementById('cuadreLateNota').value.trim();
   if(!ins){ showToast('Elige un insumo existente de la lista. Si es nuevo, créalo primero en Inventario.'); return; }
+  const tid = document.getElementById('cuadreLatePers').value;
+  if(tid){
+    const t = trabajadores.find(x=>x.id===tid), fe = document.getElementById('cuadreLateFecha').value || sn.fecha;
+    if(d<=0){ showToast('Escribe la cantidad entregada (mayor que 0).'); return; }
+    if(fe > todayISO()){ showToast('La fecha de la entrega no puede ser futura.'); return; }
+    const x = sn.des.find(y=>y.i.id===ins.id), ya = document.getElementById('cuadreLateYa').checked && x && x.d<0;
+    if(!ya && Number(ins.cantidad||0) < d){ showToast('No hay stock suficiente para descontar esa entrega.'); return; }
+    const entregaId = uid(), now = new Date().toISOString();
+    movimientos.push({id:uid(), insumoId:ins.id, tipo:'salida', cantidad:d, fecha:fe, entregadoA:t.nombre, motivo:'Entrega registrada después del cuadre'+(nota?' · '+nota:''), entregaId, createdAt:now});
+    if(ya){
+      movimientos.push({id:uid(), insumoId:ins.id, tipo:'entrada', cantidad:d, fecha:sn.fecha, motivo:`Ajuste de inventario (entrega a ${t.nombre} ya descontada en el cuadre ${sn.fecha})`, createdAt:now});
+      x.i.cantidad = Math.round((Number(x.i.cantidad)-d)*100)/100; x.d = Math.round((x.c-x.i.cantidad)*100)/100;
+    } else ins.cantidad = Math.round((Number(ins.cantidad||0)-d)*100)/100;
+    entregas.push({id:entregaId, trabajadorId:t.id, trabajadorNombre:t.nombre, fecha:fe, items:[{insumoId:ins.id, nombre:ins.nombre, cantidad:d, unidad:ins.unidad||''}], firma:null, createdAt:now});
+    (sn.corr = sn.corr||[]).push({fecha:todayISO(), nombre:ins.nombre, unidad:ins.unidad||'', delta:0, para:t.nombre, cant:d, ya:!!ya, nota});
+    await saveInsumos(); await saveMovimientos(); await saveEntregas(); await saveCuadre();
+    populateInvFilters(); populateMovSelects(); renderPanelCards(); renderMovimientosTable(); renderMovimientosAllTable();
+    document.getElementById('cuadreLateBg').classList.remove('active');
+    renderCuadreRep({...sn, live:false}); showToast(`Entrega a ${t.nombre} registrada (pendiente de firma).`);
+    return;
+  }
   if(!d){ showToast('Escribe la cantidad que apareció.'); return; }
   if(Number(ins.cantidad||0)+d < 0){ showToast('No puede quedar stock negativo.'); return; }
   const antes = Number(ins.cantidad||0);
@@ -13881,7 +13910,7 @@ document.getElementById('btnCuadreRepPDF').addEventListener('click', ()=>{
   const win = window.open('', '_blank');
   if(!win){ showToast('El navegador bloqueó la pestaña nueva. Permite ventanas emergentes e inténtalo de nuevo.'); return; }
   const des = sn.des, nvs = sn.nuevos||[], td = 'padding:5px 8px;border:1px solid #cfd8e3;font-size:12px;';
-  const cuerpo = cqAgrupa(des).map(g=>`<h4 style="margin:14px 0 4px;">${esc(g.c)}</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${td}background:#E9EEF5;text-align:left;">Insumo</th><th style="${td}background:#E9EEF5;">Sistema</th><th style="${td}background:#E9EEF5;">Contado</th><th style="${td}background:#E9EEF5;">Diferencia</th></tr></thead><tbody>${g.l.map(x=>`<tr><td style="${td}">${esc(x.i.nombre)}</td><td style="${td}text-align:center;">${cqN(x.i.cantidad)} ${esc(x.i.unidad||'')}</td><td style="${td}text-align:center;">${cqN(x.c)} ${esc(x.i.unidad||'')}</td><td style="${td}text-align:center;">${x.d<0?'Faltan '+cqN(-x.d):'Sobran '+cqN(x.d)}</td></tr>`).join('')}</tbody></table>`).join('') + (nvs.length ? `<h4 style="margin:14px 0 4px;">Insumos nuevos (no estaban en el sistema)</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${td}background:#E9EEF5;text-align:left;">Insumo</th><th style="${td}background:#E9EEF5;">Categoría</th><th style="${td}background:#E9EEF5;">Cantidad encontrada</th></tr></thead><tbody>${nvs.map(n=>`<tr><td style="${td}">${esc(n.nombre)}</td><td style="${td}text-align:center;">${esc(n.categoria)}</td><td style="${td}text-align:center;">${cqN(n.c)} ${esc(n.unidad||'')}</td></tr>`).join('')}</tbody></table>` : '') + ((sn.corr||[]).length ? `<h4 style="margin:14px 0 4px;">Correcciones posteriores</h4>${sn.corr.map(c=>`<div style="font-size:12px;padding:3px 0;">${fmtDate(c.fecha)} · ${esc(c.nombre)} ${c.delta>0?'+':''}${cqN(c.delta)} ${esc(c.unidad||'')}${c.nota?' · '+esc(c.nota):''}</div>`).join('')}` : '');
+  const cuerpo = cqAgrupa(des).map(g=>`<h4 style="margin:14px 0 4px;">${esc(g.c)}</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${td}background:#E9EEF5;text-align:left;">Insumo</th><th style="${td}background:#E9EEF5;">Sistema</th><th style="${td}background:#E9EEF5;">Contado</th><th style="${td}background:#E9EEF5;">Diferencia</th></tr></thead><tbody>${g.l.map(x=>`<tr><td style="${td}">${esc(x.i.nombre)}</td><td style="${td}text-align:center;">${cqN(x.i.cantidad)} ${esc(x.i.unidad||'')}</td><td style="${td}text-align:center;">${cqN(x.c)} ${esc(x.i.unidad||'')}</td><td style="${td}text-align:center;">${x.d<0?'Faltan '+cqN(-x.d):'Sobran '+cqN(x.d)}</td></tr>`).join('')}</tbody></table>`).join('') + (nvs.length ? `<h4 style="margin:14px 0 4px;">Insumos nuevos (no estaban en el sistema)</h4><table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${td}background:#E9EEF5;text-align:left;">Insumo</th><th style="${td}background:#E9EEF5;">Categoría</th><th style="${td}background:#E9EEF5;">Cantidad encontrada</th></tr></thead><tbody>${nvs.map(n=>`<tr><td style="${td}">${esc(n.nombre)}</td><td style="${td}text-align:center;">${esc(n.categoria)}</td><td style="${td}text-align:center;">${cqN(n.c)} ${esc(n.unidad||'')}</td></tr>`).join('')}</tbody></table>` : '') + ((sn.corr||[]).length ? `<h4 style="margin:14px 0 4px;">Correcciones posteriores</h4>${sn.corr.map(c=>`<div style="font-size:12px;padding:3px 0;">${fmtDate(c.fecha)} · ${esc(c.nombre)} ${c.para ? 'entregado a '+esc(c.para)+': '+cqN(c.cant)+' '+esc(c.unidad||'')+(c.ya?' (ya descontado en el ajuste)':'') : (c.delta>0?'+':'')+cqN(c.delta)+' '+esc(c.unidad||'')}${c.nota?' · '+esc(c.nota):''}</div>`).join('')}` : '');
   win.document.open();
   win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte de descuadres de inventario</title><style>@page{size:letter;margin:14mm}body{font-family:Arial,sans-serif;color:#011632;}h1{font-size:18px;margin:0 0 4px}h4{page-break-after:avoid}tr{page-break-inside:avoid}</style></head><body><h1>Reporte de descuadres de inventario</h1><div style="font-size:12px;margin-bottom:8px;">Colegio Americano de Barranquilla · Servicios Generales<br>Conteo del ${fmtDate(sn.fecha)}${sn.responsable?' · Responsable: '+esc(sn.responsable):''} · ${des.filter(x=>x.d<0).length} con faltante · ${des.filter(x=>x.d>0).length} con sobrante${nvs.length?' · '+nvs.length+' nuevo(s)':''}</div>${cuerpo}<div style="margin-top:48px;font-size:12px;">______________________________<br>Firma del responsable del conteo</div></body></html>`);
   win.document.close();
