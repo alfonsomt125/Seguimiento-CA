@@ -3106,6 +3106,10 @@
       <div class="panel" style="margin-top:20px;">
         <h2 id="entregaCarritoTitulo">Productos a entregar</h2>
         <div id="carritoBody"><p class="empty">Aún no has agregado productos. Toca uno arriba para empezar.</p></div>
+        <div class="field" style="max-width:220px;margin-top:12px;">
+          <label>Fecha de la entrega</label>
+          <input type="date" id="entregaFecha">
+        </div>
         <div class="modal-actions" style="justify-content:flex-start;margin-top:12px;">
           <button class="primary" id="btnCerrarEntrega">Cerrar entrega y firmar</button>
           <button class="primary" id="btnGuardarEdicionEntrega" style="display:none;">Guardar cambios</button>
@@ -10573,7 +10577,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-11-30-1530';
+const APP_VERSION = '2026-12-01-0924';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -14831,6 +14835,7 @@ function editarEntrega(id){
   editingEntregaId = id;
   carrito = e.items.map(it=>({insumoId:it.insumoId, nombre:it.nombre, unidad:it.unidad||'', cantidad:it.cantidad}));
   setEntregaModo(true);
+  document.getElementById('entregaFecha').value = e.fecha;
   renderEntregaProductTiles();
   renderCarrito();
 }
@@ -14840,6 +14845,7 @@ function openEntregaCart(t){
   entregaCatActual = '';
   setEntregaModo(false);
   carrito = [];
+  document.getElementById('entregaFecha').value = todayISO();
   document.getElementById('entregaTrabajadorNombre').textContent = t.nombre;
   document.getElementById('entregaTrabajadorCargo').textContent = [t.cargo, t.area].filter(Boolean).join(' · ');
   document.getElementById('entregaProdSearch').value = '';
@@ -15116,7 +15122,8 @@ async function crearEntregaConFirma(firmaDataUrlOrNull, extra){
     }
   }
 
-  const fecha = todayISO();
+  const fecha = document.getElementById('entregaFecha').value || todayISO();
+  if(fecha > todayISO()){ showToast('La fecha de la entrega no puede ser futura.'); return false; }
   const entregaId = uid();
 
   carrito.forEach(c=>{
@@ -15207,9 +15214,13 @@ document.getElementById('btnGuardarEdicionEntrega').addEventListener('click', as
     const i = insumos.find(x=>x.id===c.insumoId);
     if(!i || stockBase(i) < c.cantidad){ showToast(`Stock insuficiente de "${c.nombre}".`); return; }
   }
-  const cambio = JSON.stringify(e.items.map(x=>[x.insumoId,x.cantidad]).sort()) !== JSON.stringify(carrito.map(x=>[x.insumoId,x.cantidad]).sort());
+  const nuevaFecha = document.getElementById('entregaFecha').value || e.fecha;
+  if(nuevaFecha > todayISO()){ showToast('La fecha de la entrega no puede ser futura.'); return; }
+  const cambioItems = JSON.stringify(e.items.map(x=>[x.insumoId,x.cantidad]).sort()) !== JSON.stringify(carrito.map(x=>[x.insumoId,x.cantidad]).sort());
+  const cambio = cambioItems || nuevaFecha !== e.fecha;
   if(!cambio){ showToast('No hay cambios.'); return; }
   if(e.firma && !await customConfirm('Al modificar la entrega la firma actual se invalida y habrá que firmarla de nuevo. ¿Continuar?')) return;
+  e.fecha = nuevaFecha;
   // revertir movimientos anteriores y aplicar los nuevos
   movimientos.filter(m=>m.entregaId===e.id).forEach(m=>{
     const ins = insumos.find(i=>i.id===m.insumoId);
