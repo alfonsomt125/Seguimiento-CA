@@ -10644,7 +10644,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-01-1150';
+const APP_VERSION = '2026-12-01-1200';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13831,8 +13831,19 @@ function renderCuadreHist(){
     cqHistEd = x.id; document.getElementById('cuadreEdFecha').value = x.fecha; document.getElementById('cuadreEdResp').value = x.responsable||''; document.getElementById('cuadreEdBg').classList.add('active');
   });
   document.getElementById('cuadreRepCont').querySelectorAll('[data-cqhdel]').forEach(b=>b.onclick=async()=>{
-    if(!await customConfirm('¿Eliminar este reporte guardado? Solo borra el reporte; el stock y los movimientos de ajuste NO se revierten.')) return;
-    cuadreInv.historial = (cuadreInv.historial||[]).filter(y=>y.id!==b.dataset.cqhdel); await saveCuadre(); renderCuadreHist(); showToast('Reporte eliminado.');
+    const sn = (cuadreInv.historial||[]).find(y=>y.id===b.dataset.cqhdel); if(!sn) return;
+    const ids = new Set(sn.des.map(d=>d.i.id));
+    const ms = movimientos.filter(m=>m.cuadreId===sn.id || (!m.cuadreId && String(m.motivo||'').startsWith('Ajuste de inventario') && String(m.motivo).includes(sn.fecha) && ids.has(m.insumoId)));
+    if(!await customConfirm(`¿Eliminar este reporte? También se borrarán sus ${ms.length} movimiento(s) de ajuste y el stock de esos insumos volverá a lo que había antes del ajuste.`)) return;
+    const entIds = new Set();
+    ms.forEach(m=>{ const ins = insumos.find(i=>i.id===m.insumoId); if(ins) ins.cantidad = Math.round((Number(ins.cantidad||0) + (m.tipo==='entrada' ? -m.cantidad : m.cantidad))*100)/100; if(m.entregaId) entIds.add(m.entregaId); });
+    const del = new Set(ms.map(m=>m.id));
+    movimientos = movimientos.filter(m=>!del.has(m.id));
+    if(entIds.size){ entregas = entregas.filter(e=>!entIds.has(e.id)); await saveEntregas(); }
+    cuadreInv.historial = cuadreInv.historial.filter(y=>y.id!==sn.id);
+    await saveInsumos(); await saveMovimientos(); await saveCuadre();
+    populateInvFilters(); populateMovSelects(); renderPanelCards(); renderMovimientosTable(); renderMovimientosAllTable();
+    renderCuadreHist(); showToast('Reporte y movimientos de ajuste eliminados.');
   });
   document.getElementById('btnCuadreAjustar').style.display = 'none'; document.getElementById('btnCuadreRepPDF').style.display = 'none'; document.getElementById('btnCuadreLate').style.display = 'none';
   document.getElementById('btnCuadreRepVolver').textContent = 'Cerrar';
@@ -13875,13 +13886,13 @@ document.getElementById('btnCuadreAjustar').addEventListener('click', async ()=>
   (cuadreInv.historial = cuadreInv.historial||[]).push(sn);
   des.forEach(x=>{
     x.i.cantidad = x.c;
-    movimientos.push({id:uid(), insumoId:x.i.id, tipo:x.d>0?'entrada':'salida', cantidad:Math.abs(x.d), fecha:f, motivo:`Ajuste de inventario (cuadre físico ${f})`, createdAt:new Date().toISOString()});
+    movimientos.push({id:uid(), insumoId:x.i.id, tipo:x.d>0?'entrada':'salida', cantidad:Math.abs(x.d), fecha:f, motivo:`Ajuste de inventario (cuadre físico ${f})`, cuadreId:sn.id, createdAt:new Date().toISOString()});
     delete cuadreInv.conteos[x.i.id];
   });
   nvs.forEach(n=>{
     const ni = {id:uid(), nombre:n.nombre, categoria:n.categoria, unidad:n.unidad, cantidad:n.c, fechaIngreso:f, stockMin:0, consumoMensual:0, ubicacion:'', proveedor:'', obs:'Registrado en cuadre físico '+f};
     insumos.push(ni);
-    movimientos.push({id:uid(), insumoId:ni.id, tipo:'entrada', cantidad:n.c, fecha:f, motivo:`Ajuste de inventario (insumo nuevo, cuadre físico ${f})`, createdAt:new Date().toISOString()});
+    movimientos.push({id:uid(), insumoId:ni.id, tipo:'entrada', cantidad:n.c, fecha:f, motivo:`Ajuste de inventario (insumo nuevo, cuadre físico ${f})`, cuadreId:sn.id, createdAt:new Date().toISOString()});
   });
   cuadreInv.nuevos = [];
   await saveInsumos(); await saveMovimientos(); await saveCuadre();
@@ -13931,9 +13942,9 @@ document.getElementById('btnCuadreLateOk').addEventListener('click', async ()=>{
     const x = sn.des.find(y=>y.i.id===ins.id), ya = document.getElementById('cuadreLateYa').checked && x && x.d<0;
     if(!ya && Number(ins.cantidad||0) < d){ showToast('No hay stock suficiente para descontar esa entrega.'); return; }
     const entregaId = uid(), now = new Date().toISOString();
-    movimientos.push({id:uid(), insumoId:ins.id, tipo:'salida', cantidad:d, fecha:fe, entregadoA:t.nombre, motivo:'Entrega registrada después del cuadre'+(nota?' · '+nota:''), entregaId, createdAt:now});
+    movimientos.push({id:uid(), insumoId:ins.id, tipo:'salida', cantidad:d, fecha:fe, entregadoA:t.nombre, motivo:'Entrega registrada después del cuadre'+(nota?' · '+nota:''), entregaId, cuadreId:sn.id, createdAt:now});
     if(ya){
-      movimientos.push({id:uid(), insumoId:ins.id, tipo:'entrada', cantidad:d, fecha:sn.fecha, motivo:`Ajuste de inventario (entrega a ${t.nombre} ya descontada en el cuadre ${sn.fecha})`, createdAt:now});
+      movimientos.push({id:uid(), insumoId:ins.id, tipo:'entrada', cantidad:d, fecha:sn.fecha, motivo:`Ajuste de inventario (entrega a ${t.nombre} ya descontada en el cuadre ${sn.fecha})`, cuadreId:sn.id, createdAt:now});
       x.i.cantidad = Math.round((Number(x.i.cantidad)-d)*100)/100; x.d = Math.round((x.c-x.i.cantidad)*100)/100;
     } else ins.cantidad = Math.round((Number(ins.cantidad||0)-d)*100)/100;
     entregas.push({id:entregaId, trabajadorId:t.id, trabajadorNombre:t.nombre, fecha:fe, items:[{insumoId:ins.id, nombre:ins.nombre, cantidad:d, unidad:ins.unidad||''}], firma:null, createdAt:now});
@@ -13948,7 +13959,7 @@ document.getElementById('btnCuadreLateOk').addEventListener('click', async ()=>{
   if(Number(ins.cantidad||0)+d < 0){ showToast('No puede quedar stock negativo.'); return; }
   const antes = Number(ins.cantidad||0);
   ins.cantidad = Math.round((antes+d)*100)/100;
-  movimientos.push({id:uid(), insumoId:ins.id, tipo:d>0?'entrada':'salida', cantidad:Math.abs(d), fecha:sn.fecha, motivo:`Ajuste de inventario (corrección al cuadre físico ${sn.fecha})`+(nota?' · '+nota:''), createdAt:new Date().toISOString()});
+  movimientos.push({id:uid(), insumoId:ins.id, tipo:d>0?'entrada':'salida', cantidad:Math.abs(d), fecha:sn.fecha, motivo:`Ajuste de inventario (corrección al cuadre físico ${sn.fecha})`+(nota?' · '+nota:''), cuadreId:sn.id, createdAt:new Date().toISOString()});
   const x = sn.des.find(y=>y.i.id===ins.id);
   if(x){ x.c = Math.round((x.c+d)*100)/100; x.d = Math.round((x.d+d)*100)/100; }
   else sn.des.push({i:{id:ins.id,nombre:ins.nombre,categoria:ins.categoria||'',unidad:ins.unidad||'',cantidad:antes}, c:ins.cantidad, d});
