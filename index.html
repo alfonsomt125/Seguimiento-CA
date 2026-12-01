@@ -2754,7 +2754,7 @@
     <div id="cuadreRepCont" style="overflow:auto;flex:1;min-height:0;"></div>
     <div class="modal-actions" style="flex-shrink:0;">
       <button class="ghost" id="btnCuadreRepVolver">← Volver al conteo</button>
-      <button class="ghost" id="btnCuadreLate">＋ Hallazgo posterior</button>
+      <button class="ghost" id="btnCuadreLate">＋ Agregar insumo</button>
       <button class="ghost" id="btnCuadreRepPDF">⬇ PDF</button>
       <button class="primary" id="btnCuadreAjustar">Ajustar stock a lo contado</button>
     </div>
@@ -2763,12 +2763,13 @@
     <h3 style="margin:0 0 10px;">Editar reporte</h3>
     <div class="field"><label>Fecha del conteo</label><input type="date" id="cuadreEdFecha"></div>
     <div class="field"><label>Responsable</label><input type="text" id="cuadreEdResp"></div>
-    <div class="modal-actions"><button class="ghost" id="btnCuadreEdX">Cancelar</button><button class="primary" id="btnCuadreEdOk">Guardar</button></div>
+    <div class="modal-actions"><button class="ghost" id="btnCuadreEdIns" style="margin-right:auto;">Editar / agregar insumos</button><button class="ghost" id="btnCuadreEdX">Cancelar</button><button class="primary" id="btnCuadreEdOk">Guardar</button></div>
   </div></div>
   <div class="modal-bg" id="cuadreLateBg"><div class="modal" style="max-width:460px;width:94vw;">
-    <h3 style="margin:0 0 4px;">Agregar hallazgo posterior</h3>
+    <h3 style="margin:0 0 4px;">Agregar insumo o hallazgo al reporte</h3>
     <p class="hint" id="cuadreLateInfo" style="margin:0 0 10px;"></p>
     <div class="field"><label>Insumo</label><input type="text" id="cuadreLateIns" list="cuadreLateList" placeholder="Escribe o elige el insumo" autocomplete="off"><datalist id="cuadreLateList"></datalist></div>
+    <div class="field" id="cuadreLateModoWrap"><label>Qué vas a registrar</label><select id="cuadreLateModo"><option value="extra">Cantidad adicional que apareció</option><option value="total">Cantidad total contada (se me pasó contarlo)</option></select></div>
     <div class="field"><label id="cuadreLateCantL">Cantidad que apareció (usa negativo para restar)</label><input type="number" id="cuadreLateCant" step="any" inputmode="decimal"></div>
     <div class="field" id="cuadreLatePersWrap"><label>¿Se lo entregaste a alguien? (opcional)</label><select id="cuadreLatePers"></select></div>
     <div id="cuadreLatePersBox" style="display:none;">
@@ -10643,7 +10644,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-01-1147';
+const APP_VERSION = '2026-12-01-1150';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13837,6 +13838,10 @@ function renderCuadreHist(){
   document.getElementById('btnCuadreRepVolver').textContent = 'Cerrar';
 }
 let cqVolverHist = false, cqHistEd = null;
+document.getElementById('btnCuadreEdIns').addEventListener('click', ()=>{
+  const x=(cuadreInv.historial||[]).find(y=>y.id===cqHistEd); if(!x) return;
+  document.getElementById('cuadreEdBg').classList.remove('active'); renderCuadreRep({...x, live:false}); cqVolverHist = true;
+});
 document.getElementById('btnCuadreEdX').addEventListener('click', ()=>document.getElementById('cuadreEdBg').classList.remove('active'));
 document.getElementById('btnCuadreEdOk').addEventListener('click', async ()=>{
   const x=(cuadreInv.historial||[]).find(y=>y.id===cqHistEd); if(!x) return;
@@ -13889,6 +13894,7 @@ function cqLateAbrir(nombre, contado){
   document.getElementById('cuadreLateIns').value = ed ? nombre : ''; document.getElementById('cuadreLateIns').readOnly = ed;
   document.getElementById('cuadreLateCantL').textContent = ed ? 'Cantidad correcta contada' : 'Cantidad que apareció (usa negativo para restar)';
   document.getElementById('cuadreLateCant').value = ed ? contado : '';
+  document.getElementById('cuadreLateModo').value = 'extra'; document.getElementById('cuadreLateModoWrap').style.display = ed ? 'none' : '';
   document.getElementById('cuadreLatePersWrap').style.display = ed ? 'none' : ''; if(ed) document.getElementById('cuadreLatePersBox').style.display = 'none';
   document.getElementById('cuadreLateBg').classList.add('active');
 }
@@ -13901,15 +13907,23 @@ document.getElementById('btnCuadreLate').addEventListener('click', ()=>{
   document.getElementById('cuadreLatePersBox').style.display = 'none'; document.getElementById('cuadreLateFecha').value = cqRepActual.fecha;
   cqLateAbrir();
 });
+function cqLateModoUI(){
+  const t = document.getElementById('cuadreLateModo').value==='total';
+  document.getElementById('cuadreLateCantL').textContent = t ? 'Cantidad total que contaste' : 'Cantidad que apareció (usa negativo para restar)';
+  document.getElementById('cuadreLatePersWrap').style.display = t ? 'none' : ''; if(t) document.getElementById('cuadreLatePersBox').style.display = 'none';
+}
+document.getElementById('cuadreLateModo').addEventListener('change', cqLateModoUI);
 document.getElementById('cuadreLatePers').addEventListener('change', e=>{ document.getElementById('cuadreLatePersBox').style.display = e.target.value ? 'block' : 'none'; });
 document.getElementById('btnCuadreLateX').addEventListener('click', ()=>document.getElementById('cuadreLateBg').classList.remove('active'));
 document.getElementById('btnCuadreLateOk').addEventListener('click', async ()=>{
   const sn = (cuadreInv.historial||[]).find(x=>cqRepActual && x.id===cqRepActual.id); if(!sn) return;
   const nom = normName(document.getElementById('cuadreLateIns').value), ins = insumos.find(i=>normName(i.nombre)===nom);
   let d = Number(document.getElementById('cuadreLateCant').value), nota = document.getElementById('cuadreLateNota').value.trim();
+  const total = !cqLateEdit && document.getElementById('cuadreLateModo').value==='total';
+  if(total){ if(!ins || document.getElementById('cuadreLateCant').value===''){ showToast(ins?'Escribe la cantidad total contada.':'Elige un insumo existente de la lista.'); return; } const st0 = Number(ins.cantidad||0); d = Math.round((d - st0)*100)/100; nota = 'Insumo contado después ('+cqN(st0)+' → '+cqN(st0+d)+')'+(nota?' · '+nota:''); }
   if(cqLateEdit){ if(document.getElementById('cuadreLateCant').value===''){ showToast('Escribe la cantidad correcta contada.'); return; } d = Math.round((d - cqLateEdit.c)*100)/100; nota = 'Corrección del contado ('+cqN(cqLateEdit.c)+' → '+cqN(cqLateEdit.c+d)+')'+(nota?' · '+nota:''); }
   if(!ins){ showToast('Elige un insumo existente de la lista. Si es nuevo, créalo primero en Inventario.'); return; }
-  const tid = cqLateEdit ? '' : document.getElementById('cuadreLatePers').value;
+  const tid = (cqLateEdit||total) ? '' : document.getElementById('cuadreLatePers').value;
   if(tid){
     const t = trabajadores.find(x=>x.id===tid), fe = document.getElementById('cuadreLateFecha').value || sn.fecha;
     if(d<=0){ showToast('Escribe la cantidad entregada (mayor que 0).'); return; }
@@ -13930,7 +13944,7 @@ document.getElementById('btnCuadreLateOk').addEventListener('click', async ()=>{
     renderCuadreRep({...sn, live:false}); showToast(`Entrega a ${t.nombre} registrada (pendiente de firma).`);
     return;
   }
-  if(!d){ showToast(cqLateEdit ? 'La cantidad es igual a la contada.' : 'Escribe la cantidad que apareció.'); return; }
+  if(!d){ showToast(cqLateEdit ? 'La cantidad es igual a la contada.' : total ? 'El sistema ya tiene esa cantidad: no hay diferencia.' : 'Escribe la cantidad que apareció.'); return; }
   if(Number(ins.cantidad||0)+d < 0){ showToast('No puede quedar stock negativo.'); return; }
   const antes = Number(ins.cantidad||0);
   ins.cantidad = Math.round((antes+d)*100)/100;
