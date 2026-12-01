@@ -2759,6 +2759,12 @@
       <button class="primary" id="btnCuadreAjustar">Ajustar stock a lo contado</button>
     </div>
   </div></div>
+  <div class="modal-bg" id="cuadreEdBg"><div class="modal" style="max-width:420px;width:94vw;">
+    <h3 style="margin:0 0 10px;">Editar reporte</h3>
+    <div class="field"><label>Fecha del conteo</label><input type="date" id="cuadreEdFecha"></div>
+    <div class="field"><label>Responsable</label><input type="text" id="cuadreEdResp"></div>
+    <div class="modal-actions"><button class="ghost" id="btnCuadreEdX">Cancelar</button><button class="primary" id="btnCuadreEdOk">Guardar</button></div>
+  </div></div>
   <div class="modal-bg" id="cuadreLateBg"><div class="modal" style="max-width:460px;width:94vw;">
     <h3 style="margin:0 0 4px;">Agregar hallazgo posterior</h3>
     <p class="hint" id="cuadreLateInfo" style="margin:0 0 10px;"></p>
@@ -10637,7 +10643,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-01-1146';
+const APP_VERSION = '2026-12-01-1147';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13817,12 +13823,27 @@ function renderCuadreHist(){
   const h = [...(cuadreInv.historial||[])].reverse();
   cqRepActual = null;
   document.getElementById('cuadreRepTitulo').textContent = 'Reportes anteriores';
-  document.getElementById('cuadreRepCont').innerHTML = h.length ? h.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);"><div style="flex:1;"><b>${fmtDate(x.fecha)}</b>${x.responsable?' · '+esc(x.responsable):''}<div class="hint" style="margin:0;">${x.des.filter(d=>d.d<0).length} con faltante · ${x.des.filter(d=>d.d>0).length} con sobrante${(x.nuevos||[]).length?' · '+x.nuevos.length+' nuevo(s)':''}</div></div><button class="ghost" data-cqhist="${esc(x.id)}">Ver</button></div>`).join('') : '<p class="empty">Aún no has ajustado ningún conteo.</p>';
+  document.getElementById('cuadreRepCont').innerHTML = h.length ? h.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);"><div style="flex:1;"><b>${fmtDate(x.fecha)}</b>${x.responsable?' · '+esc(x.responsable):''}<div class="hint" style="margin:0;">${x.des.filter(d=>d.d<0).length} con faltante · ${x.des.filter(d=>d.d>0).length} con sobrante${(x.nuevos||[]).length?' · '+x.nuevos.length+' nuevo(s)':''}</div></div><button class="ghost" data-cqhist="${esc(x.id)}">Ver</button><button class="ghost" data-cqhedit="${esc(x.id)}" title="Editar fecha y responsable">✎ Editar</button><button class="ghost" data-cqhdel="${esc(x.id)}" title="Eliminar reporte" style="color:#D64545;">🗑</button></div>`).join('') : '<p class="empty">Aún no has ajustado ningún conteo.</p>';
   document.getElementById('cuadreRepCont').querySelectorAll('[data-cqhist]').forEach(b=>b.onclick=()=>{ const x=(cuadreInv.historial||[]).find(y=>y.id===b.dataset.cqhist); renderCuadreRep({...x, live:false}); cqVolverHist = true; });
+  document.getElementById('cuadreRepCont').querySelectorAll('[data-cqhedit]').forEach(b=>b.onclick=()=>{
+    const x=(cuadreInv.historial||[]).find(y=>y.id===b.dataset.cqhedit); if(!x) return;
+    cqHistEd = x.id; document.getElementById('cuadreEdFecha').value = x.fecha; document.getElementById('cuadreEdResp').value = x.responsable||''; document.getElementById('cuadreEdBg').classList.add('active');
+  });
+  document.getElementById('cuadreRepCont').querySelectorAll('[data-cqhdel]').forEach(b=>b.onclick=async()=>{
+    if(!await customConfirm('¿Eliminar este reporte guardado? Solo borra el reporte; el stock y los movimientos de ajuste NO se revierten.')) return;
+    cuadreInv.historial = (cuadreInv.historial||[]).filter(y=>y.id!==b.dataset.cqhdel); await saveCuadre(); renderCuadreHist(); showToast('Reporte eliminado.');
+  });
   document.getElementById('btnCuadreAjustar').style.display = 'none'; document.getElementById('btnCuadreRepPDF').style.display = 'none'; document.getElementById('btnCuadreLate').style.display = 'none';
   document.getElementById('btnCuadreRepVolver').textContent = 'Cerrar';
 }
-let cqVolverHist = false;
+let cqVolverHist = false, cqHistEd = null;
+document.getElementById('btnCuadreEdX').addEventListener('click', ()=>document.getElementById('cuadreEdBg').classList.remove('active'));
+document.getElementById('btnCuadreEdOk').addEventListener('click', async ()=>{
+  const x=(cuadreInv.historial||[]).find(y=>y.id===cqHistEd); if(!x) return;
+  const f = document.getElementById('cuadreEdFecha').value; if(!f){ showToast('Escribe la fecha del conteo.'); return; }
+  x.fecha = f; x.responsable = document.getElementById('cuadreEdResp').value.trim(); await saveCuadre();
+  document.getElementById('cuadreEdBg').classList.remove('active'); renderCuadreHist(); showToast('Reporte actualizado.');
+});
 document.getElementById('btnCuadreInv').addEventListener('click', ()=>{ renderCuadre(); document.getElementById('cuadreModalBg').classList.add('active'); });
 document.getElementById('btnCuadreCerrar').addEventListener('click', ()=>document.getElementById('cuadreModalBg').classList.remove('active'));
 document.getElementById('cuadreBuscar').addEventListener('input', ()=>{ cuadreSelId=''; cqNvBox(false); document.getElementById('cuadreSelTxt').textContent=''; cqSug(); });
