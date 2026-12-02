@@ -10644,7 +10644,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-01-1200';
+const APP_VERSION = '2026-12-02-0911';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13833,6 +13833,7 @@ function renderCuadreHist(){
   document.getElementById('cuadreRepCont').querySelectorAll('[data-cqhdel]').forEach(b=>b.onclick=async()=>{
     const sn = (cuadreInv.historial||[]).find(y=>y.id===b.dataset.cqhdel); if(!sn) return;
     const ids = new Set(sn.des.map(d=>d.i.id));
+    if(movimientos.some(m=>m.cuadreId===sn.id && movBloqueado(m))){ showToast('Este reporte tiene una entrega ya firmada: no se puede eliminar.'); return; }
     const ms = movimientos.filter(m=>m.cuadreId===sn.id || (!m.cuadreId && String(m.motivo||'').startsWith('Ajuste de inventario') && String(m.motivo).includes(sn.fecha) && ids.has(m.insumoId)));
     if(!await customConfirm(`¿Eliminar este reporte? También se borrarán sus ${ms.length} movimiento(s) de ajuste y el stock de esos insumos volverá a lo que había antes del ajuste.`)) return;
     const entIds = new Set();
@@ -14626,13 +14627,14 @@ function renderMovimientosTable(){
       <td>${esc(nombre)}</td>
       <td>${m.cantidad} ${esc(unidad)}</td>
       <td>${esc(m.motivo)||'—'}</td>
-      <td style="white-space:nowrap;"><button class="ghost" data-editmovent="${m.id}">Editar</button> <button class="ghost danger" data-delmov="${m.id}">Eliminar</button></td>
+      <td style="white-space:nowrap;">${movBloqueado(m) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>' : `<button class="ghost" data-editmovent="${m.id}">Editar</button> <button class="ghost danger" data-delmov="${m.id}">Eliminar</button>`}</td>
     </tr>`;
   }).join('') + (nTot>rows.length ? movMasFila(nTot-rows.length,'e',5) : '') : `<tr><td colspan="5" class="empty">Aún no hay entradas registradas.</td></tr>`;
   movMasHandler(tbody);
   const hc = document.getElementById('movHistCount'); if(hc) hc.textContent = '· '+nTot+' entradas';
   tbody.querySelectorAll('[data-editmovent]').forEach(b=>b.addEventListener('click', ()=>openMovEditModal(b.dataset.editmovent)));
   tbody.querySelectorAll('[data-delmov]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(movBloqueado(movimientos.find(x=>x.id===b.dataset.delmov))){ showToast(LOCK_MSG); return; }
     if(!await customConfirm('¿Eliminar esta entrada? Se revertirá su efecto sobre el stock disponible.')) return;
     const m = movimientos.find(x=>x.id===b.dataset.delmov);
     if(m){
@@ -14806,9 +14808,9 @@ function renderMovimientosAllTable(){
       <td>${m.cantidad} ${esc(unidad)}</td>
       <td>${esc(m.entregadoA)||'—'}</td>
       <td>${esc(m.motivo)||'—'}</td>
-      <td style="white-space:nowrap;">
+      <td style="white-space:nowrap;">${movBloqueado(m) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>' : `
         <button class="ghost" data-editmov="${m.id}">Editar</button>
-        <button class="ghost danger" data-delmovall="${m.id}">Eliminar</button>
+        <button class="ghost danger" data-delmovall="${m.id}">Eliminar</button>`}
       </td>
     </tr>`;
   }).join('') + (nTot>rows.length ? movMasFila(nTot-rows.length,'a',7) : '') : `<tr><td colspan="7" class="empty">Aún no hay movimientos registrados.</td></tr>`;
@@ -14816,6 +14818,7 @@ function renderMovimientosAllTable(){
 
   tbody.querySelectorAll('[data-editmov]').forEach(b=>b.addEventListener('click', ()=>openMovEditModal(b.dataset.editmov)));
   tbody.querySelectorAll('[data-delmovall]').forEach(b=>b.addEventListener('click', async ()=>{
+    if(movBloqueado(movimientos.find(x=>x.id===b.dataset.delmovall))){ showToast(LOCK_MSG); return; }
     if(!await customConfirm('¿Eliminar este movimiento? Se revertirá su efecto sobre el stock disponible. Si pertenece a una entrega digital, esa entrega quedará sin firma y deberá volver a firmarse.')) return;
     const m = movimientos.find(x=>x.id===b.dataset.delmovall);
     if(m){
@@ -14917,6 +14920,7 @@ document.getElementById('meTipo').addEventListener('change', toggleMeEntregadoAF
 
 let editingMovId = null;
 function openMovEditModal(id){
+  if(movBloqueado(movimientos.find(x=>x.id===id))){ showToast(LOCK_MSG); return; }
   const m = movimientos.find(x=>x.id===id);
   if(!m) return;
   editingMovId = id;
@@ -15155,9 +15159,13 @@ function setEntregaModo(edit){
   document.getElementById('btnGuardarEdicionEntrega').style.display = edit ? '' : 'none';
   document.getElementById('entregaCarritoTitulo').textContent = edit ? 'Editando entrega' : 'Productos a entregar';
 }
+const entregaFirmada = id => { const e = entregas.find(x=>x.id===id); return !!(e && (e.firma || e.confirmacion)); };
+const movBloqueado = m => !!(m && m.entregaId && entregaFirmada(m.entregaId));
+const LOCK_MSG = 'Esta entrega ya está firmada y no se puede modificar.';
 function editarEntrega(id){
   const e = entregas.find(x=>x.id===id);
   if(!e) return;
+  if(e.firma || e.confirmacion){ showToast(LOCK_MSG); return; }
   const t = trabajadores.find(x=>x.id===e.trabajadorId) || {id:e.trabajadorId, nombre:e.trabajadorNombre, cargo:'', area:''};
   openEntregaCart(t);
   editingEntregaId = id;
@@ -15585,7 +15593,7 @@ function renderEntregasHistory(){
       <td>${esc(e.trabajadorNombre)}</td>
       <td>${esc(productos)}</td>
       <td>${e.firma?`<img class="firma-thumb" src="${e.firma}" data-lb="1">`:e.confirmacion?`<span title="${esc(e.confirmacion.metodo)}" style="color:#1F7A5C;font-weight:500;white-space:nowrap;">✓ Confirmada ${esc(new Date(e.confirmacion.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span>`:e.confirmToken?`<button class="ghost" data-enlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Pendiente · enlace</button>`:`<button class="ghost" data-resign="${e.id}" style="color:var(--orange);border-color:var(--orange);">⚠ Firmar</button>`}</td>
-      <td><button class="ghost" data-editentrega="${e.id}">Editar</button> <button class="ghost danger" data-delentrega="${e.id}">Eliminar</button></td>
+      <td>${(e.firma||e.confirmacion) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>' : `<button class="ghost" data-editentrega="${e.id}">Editar</button> <button class="ghost danger" data-delentrega="${e.id}">Eliminar</button>`}</td>
     </tr>`;
   }).join('') : `<tr><td colspan="5" class="empty">Aún no hay entregas digitales registradas.</td></tr>`;
 
@@ -15611,6 +15619,7 @@ function renderEntregasHistory(){
 async function deleteEntregaCompleta(entregaId){
   const entrega = entregas.find(e=>e.id===entregaId);
   if(!entrega) return;
+  if(entrega.firma || entrega.confirmacion){ showToast(LOCK_MSG); return; }
   const productos = entrega.items.map(it=>it.nombre).join(', ');
   if(!await customConfirm(`¿Eliminar todo el pedido de ${entrega.trabajadorNombre} (${productos})? Se revertirá el stock de cada producto y se borrará esta entrega del historial.`)) return;
 
