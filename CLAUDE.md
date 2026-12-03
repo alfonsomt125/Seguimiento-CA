@@ -1,0 +1,34 @@
+# Bitácora de Seguimiento — Colegio Americano de Barranquilla (Servicios Generales)
+
+App de una sola página (`index.html`, JS vanilla, sin build). Se publica con GitHub Pages desde `main`.
+Datos: Supabase, tabla `app_storage` (`key`, `value` JSON, `updated_at`); si no hay red, cae a `localStorage`.
+Dueño: Alfonso Monserrat. Idioma de trabajo: español.
+
+## Cuidado con los datos
+- La URL y la llave de Supabase están dentro de `index.html` (bloque `supabase`, ~línea 4550). Abrir el archivo guarda en la base REAL.
+- Para pruebas: usar un proyecto Supabase aparte (misma tabla `app_storage`) o probar solo con `tools/smoke.js`, que bloquea la red.
+- `index.html` pesa ~2,4 MB (tiene imágenes en base64). No hacer grep/cat del archivo completo; usar `grep -n ... | cut -c1-200` y `sed -n 'a,bp'`.
+
+## Flujo de trabajo
+1. Editar con cambios parciales (no reescribir el archivo).
+2. `node tools/check-syntax.js` → debe imprimir `SYNTAX OK`.
+3. Probar en navegador a 1300 px y 390 px (`node tools/smoke.js`; ver patrón: ocultar `#loginScreen`, `openModule('inventario'|'mantenimiento'|'espacios')`).
+4. Subir versión: `sed -i "s/^const APP_VERSION = '[^']*'/const APP_VERSION = '$(date +%Y-%m-%d-%H%M)'/" index.html`
+5. `git commit` y `git push` a `main` (publica la página). Para algo experimental, trabajar en otra rama.
+
+## Diseño
+Azul marino `#011632`, azul `#03459B`, naranja `#F29622`, fuente Poppins, tarjetas blancas redondeadas. Antes de cambios grandes de interfaz, mostrar propuesta (mockup) y esperar aprobación. Clases reutilizables: `.rd`, `.rd-side`, `.rd-main`, `.rd-c`, `.year-pills`, `.ent` (layout de entrada), `.mod-tabs` (pestañas en cápsula).
+Los modales deben ir al nivel superior del HTML (antes del comentario `<!-- Modal: nueva/editar reserva de espacio -->`); dentro de contenedores ocultos no se ven.
+
+## Persistencia
+`storageAPI.get/set(key, JSON)`. Las claves nuevas se agregan a `CLAVES_A_MIGRAR` y se cargan en el loader (~línea 4700). `customConfirm(msg)` devuelve promesa (botón `#btnConfirmOk`).
+
+## Inventario (módulo `inventario`)
+- Insumos: `insumos`, `movimientos` (`tipo` entrada/salida, `entregaId`, `cuadreId`), `entregas` (con `firma` o `confirmacion`; firmada = bloqueada, ver `entregaFirmada`/`movBloqueado`).
+- Stock bajo: `cantidad<=0 || cantidad<stockMin`. Stock mínimo automático = 30 % del consumo mensual redondeado hacia arriba (no en Biblioteca), editable.
+- Promedio real (`consPorMes`): total entregado ÷ meses con entregas; columna "Último mes"; detalle mes a mes con picos (> 1,5× promedio). Los movimientos "Ajuste de inventario…" no cuentan como consumo.
+- Movimientos: columna "Saldo después" (`saldosMovimientos`, reconstruido hacia atrás desde el stock actual), filtros fecha/grupo.
+- Cuadre de inventario (`cuadreInv`: conteos, nuevos, historial): ajusta stock a lo contado, crea movimientos "Ajuste de inventario (cuadre físico …)" con `cuadreId`, reporte con PDF, correcciones posteriores, eliminar reporte revierte movimientos.
+
+## Logística / horas extra
+Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidación solo para personal con turnos rotativos (Miguel M., Milton A., Manuel H., Bryan Pérez, Omar M., Wilson J.); Carmenza S. y Miguel J. quedan fuera. Turno 06:00–14:00 = 7,5 h netas. Pendiente: el horario guardado de enero (H2 con 8,5 h) aún tiene el error en los datos almacenados.
