@@ -3380,6 +3380,7 @@
       <div class="field">
         <label>Stock mínimo</label>
         <input type="number" id="iiStockMin" min="0" step="1">
+        <div class="hint" style="margin:3px 0 0;font-size:11px;">Se calcula solo: 30 % del consumo mensual, redondeado hacia arriba (no aplica en Biblioteca). Puedes cambiarlo.</div>
       </div>
       <div class="field">
         <label>Consumo mensual estimado</label>
@@ -10650,7 +10651,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-03-1200';
+const APP_VERSION = '2026-12-03-1208';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13174,7 +13175,16 @@ function populateInvFilters(){
    INVENTARIO — CRUD DE INSUMOS (modal compartido, se abre desde
    "+ Nuevo insumo" en Inv. Disponible o desde el detalle de un producto)
    ============================================================ */
+let iiMinManual = false;
+document.getElementById('iiStockMin').addEventListener('input', ()=>{ iiMinManual = true; });
+document.getElementById('iiConsumoMensual').addEventListener('input', ()=>{
+  if(iiMinManual) return;
+  const cat = normName(document.getElementById('iiCategoria').value||''), v = Number(document.getElementById('iiConsumoMensual').value);
+  if(cat==='biblioteca' || !(v>0)) return;
+  document.getElementById('iiStockMin').value = Math.ceil(Math.round(v*0.3*1000)/1000);
+});
 function openInsumoModal(id){
+  iiMinManual = false;
   editingInsumoId = id || null;
   const i = id ? insumos.find(x=>x.id===id) : null;
   document.getElementById('invInsModalTitle').textContent = id ? 'Editar insumo' : 'Nuevo insumo';
