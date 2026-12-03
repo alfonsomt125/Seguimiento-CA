@@ -3225,7 +3225,7 @@
     <summary style="cursor:pointer;font-weight:700;font-size:15px;color:var(--navy);list-style:none;">Listado de movimientos <span id="movAllCount" style="font-weight:400;font-size:12px;color:var(--gray);"></span> <span style="float:right;font-size:12px;font-weight:600;color:var(--teal);">Ver / ocultar ▾</span></summary>
     <div class="table-wrap" style="margin-top:12px;">
       <table>
-        <thead><tr><th>Fecha</th><th>Insumo</th><th>Tipo</th><th>Cantidad</th><th>Entregado a</th><th>Motivo</th><th></th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Insumo</th><th>Tipo</th><th>Cantidad</th><th title="Cuánto quedó en inventario de ese insumo justo después de este movimiento">Saldo después</th><th>Entregado a</th><th>Motivo</th><th></th></tr></thead>
         <tbody id="movAllBody"></tbody>
       </table>
     </div>
@@ -10644,7 +10644,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-02-0911';
+const APP_VERSION = '2026-12-03-1152';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -14789,8 +14789,19 @@ function movimientosFiltrados(){
   }).sort((a,b)=> (b.fecha+b.createdAt).localeCompare(a.fecha+a.createdAt));
   return rows;
 }
+/* Saldo de cada insumo después de cada movimiento: se reconstruye hacia atrás desde el stock actual. */
+function saldosMovimientos(){
+  const por = {}, out = {};
+  movimientos.forEach((m,k)=>{ (por[m.insumoId] = por[m.insumoId] || []).push({m,k}); });
+  Object.keys(por).forEach(id=>{
+    const ins = insumos.find(i=>i.id===id); let sal = ins ? Number(ins.cantidad||0) : 0;
+    por[id].sort((a,b)=>(a.m.fecha||'').localeCompare(b.m.fecha||'') || (a.m.createdAt||'').localeCompare(b.m.createdAt||'') || a.k-b.k);
+    for(let j=por[id].length-1; j>=0; j--){ const m = por[id][j].m; out[m.id] = Math.round(sal*100)/100; sal -= (m.tipo==='entrada' ? 1 : -1) * Number(m.cantidad||0); }
+  });
+  return out;
+}
 function renderMovimientosAllTable(){
-  const rows = movimientosFiltrados();
+  const rows = movimientosFiltrados(), saldos = saldosMovimientos();
   const tbody = document.getElementById('movAllBody');
   const nTot = rows.length;
   const sE = rows.filter(m=>m.tipo==='entrada').reduce((t,m)=>t+Number(m.cantidad||0),0), sS = rows.filter(m=>m.tipo==='salida').reduce((t,m)=>t+Number(m.cantidad||0),0);
@@ -14806,6 +14817,7 @@ function renderMovimientosAllTable(){
       <td>${esc(nombre)}</td>
       <td><span class="mov-badge mov-${m.tipo}">${m.tipo==='entrada'?'▲ Entrada':'▼ Salida'}</span></td>
       <td>${m.cantidad} ${esc(unidad)}</td>
+      <td style="font-weight:700;color:${saldos[m.id]<0?'#D64545':'var(--navy)'};">${saldos[m.id]!==undefined ? saldos[m.id]+' '+esc(unidad) : '—'}</td>
       <td>${esc(m.entregadoA)||'—'}</td>
       <td>${esc(m.motivo)||'—'}</td>
       <td style="white-space:nowrap;">${movBloqueado(m) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>' : `
@@ -14813,7 +14825,7 @@ function renderMovimientosAllTable(){
         <button class="ghost danger" data-delmovall="${m.id}">Eliminar</button>`}
       </td>
     </tr>`;
-  }).join('') + (nTot>rows.length ? movMasFila(nTot-rows.length,'a',7) : '') : `<tr><td colspan="7" class="empty">Aún no hay movimientos registrados.</td></tr>`;
+  }).join('') + (nTot>rows.length ? movMasFila(nTot-rows.length,'a',8) : '') : `<tr><td colspan="8" class="empty">Aún no hay movimientos registrados.</td></tr>`;
   movMasHandler(tbody);
 
   tbody.querySelectorAll('[data-editmov]').forEach(b=>b.addEventListener('click', ()=>openMovEditModal(b.dataset.editmov)));
