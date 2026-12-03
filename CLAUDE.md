@@ -31,4 +31,4 @@ Los modales deben ir al nivel superior del HTML (antes del comentario `<!-- Moda
 - Cuadre de inventario (`cuadreInv`: conteos, nuevos, historial): ajusta stock a lo contado, crea movimientos "Ajuste de inventario (cuadre físico …)" con `cuadreId`, reporte con PDF, correcciones posteriores, eliminar reporte revierte movimientos.
 
 ## Logística / horas extra
-Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidación solo para personal con turnos rotativos (Miguel M., Milton A., Manuel H., Bryan Pérez, Omar M., Wilson J.); Carmenza S. y Miguel J. quedan fuera. Turno 06:00–14:00 = 7,5 h netas. Pendiente: el horario guardado de enero (H2 con 8,5 h) aún tiene el error en los datos almacenados.
+Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidación solo para personal con turnos rotativos (Miguel M., Milton A., Manuel H., Bryan Pérez, Omar M., Wilson J.); Carmenza S. y Miguel J. quedan fuera. Turno 06:00–14:00 = 7,5 h netas. El H2 de enero (antes 8,5 h) se corrige a 7,5 h con una migración única (`logData.fixH2Enero`).
