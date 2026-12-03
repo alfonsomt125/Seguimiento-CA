@@ -3144,6 +3144,12 @@
 
       <details class="panel" id="entHistDet" style="margin-top:22px;">
         <summary style="cursor:pointer;font-weight:700;font-size:16px;color:var(--navy);list-style:none;margin-bottom:12px;">Historial de entregas digitales <span id="entHistCount" style="font-weight:400;font-size:12px;color:var(--gray);"></span> <span style="float:right;font-size:12px;font-weight:600;color:var(--teal);">Ver / ocultar ▾</span></summary>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
+          <div class="field" style="margin:0;flex:2;min-width:160px;"><label>Buscar trabajador o producto</label><input type="text" id="entHistBuscar" placeholder="Nombre…"></div>
+          <div class="field" style="margin:0;"><label>Desde</label><input type="date" id="entHistDesde"></div>
+          <div class="field" style="margin:0;"><label>Hasta</label><input type="date" id="entHistHasta"></div>
+          <button class="ghost" id="entHistLimpiar">Ver todo</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Fecha</th><th>Trabajador</th><th>Productos</th><th>Firma</th><th></th></tr></thead>
@@ -10644,7 +10650,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-03-1153';
+const APP_VERSION = '2026-12-03-1200';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -15593,9 +15599,14 @@ document.getElementById('btnGuardarEdicionEntrega').addEventListener('click', as
 });
 
 /* --- Historial de entregas digitales --- */
+let entHistLim = 50;
+['entHistBuscar','entHistDesde','entHistHasta'].forEach(id=>document.getElementById(id).addEventListener('input', ()=>{ entHistLim = 50; renderEntregasHistory(); }));
+document.getElementById('entHistLimpiar').addEventListener('click', ()=>{ ['entHistBuscar','entHistDesde','entHistHasta'].forEach(id=>document.getElementById(id).value=''); entHistLim = 50; renderEntregasHistory(); });
 function renderEntregasHistory(){
-  const rows = [...entregas].sort((a,b)=>(b.fecha+b.createdAt).localeCompare(a.fecha+a.createdAt)).slice(0,25);
-  const ehc = document.getElementById('entHistCount'); if(ehc) ehc.textContent = '· '+entregas.length+' entregas';
+  const q = normName(document.getElementById('entHistBuscar').value), d1 = document.getElementById('entHistDesde').value, d2 = document.getElementById('entHistHasta').value;
+  const todas = [...entregas].filter(e=>(!d1 || e.fecha>=d1) && (!d2 || e.fecha<=d2) && (!q || normName(e.trabajadorNombre+' '+e.items.map(it=>it.nombre).join(' ')).includes(q))).sort((a,b)=>(b.fecha+b.createdAt).localeCompare(a.fecha+a.createdAt));
+  const rows = todas.slice(0, entHistLim);
+  const ehc = document.getElementById('entHistCount'); if(ehc) ehc.textContent = '· '+todas.length+(todas.length!==entregas.length?' de '+entregas.length:'')+' entregas';
   const tbody = document.getElementById('entregasHistBody');
   tbody.innerHTML = rows.length ? rows.map(e=>{
     const productos = e.items.map(it=>`${it.cantidad} ${it.unidad||''} — ${it.nombre}`).join(', ');
@@ -15607,7 +15618,8 @@ function renderEntregasHistory(){
       <td>${e.firma?`<img class="firma-thumb" src="${e.firma}" data-lb="1">`:e.confirmacion?`<span title="${esc(e.confirmacion.metodo)}" style="color:#1F7A5C;font-weight:500;white-space:nowrap;">✓ Confirmada ${esc(new Date(e.confirmacion.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span>`:e.confirmToken?`<button class="ghost" data-enlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Pendiente · enlace</button>`:`<button class="ghost" data-resign="${e.id}" style="color:var(--orange);border-color:var(--orange);">⚠ Firmar</button>`}</td>
       <td>${(e.firma||e.confirmacion) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>' : `<button class="ghost" data-editentrega="${e.id}">Editar</button> <button class="ghost danger" data-delentrega="${e.id}">Eliminar</button>`}</td>
     </tr>`;
-  }).join('') : `<tr><td colspan="5" class="empty">Aún no hay entregas digitales registradas.</td></tr>`;
+  }).join('') + (todas.length>rows.length ? `<tr><td colspan="5" style="text-align:center;"><button class="ghost" id="entHistMas">Mostrar 100 más (${todas.length-rows.length} restantes)</button></td></tr>` : '') : `<tr><td colspan="5" class="empty">${entregas.length ? 'No hay entregas con esos filtros.' : 'Aún no hay entregas digitales registradas.'}</td></tr>`;
+  const mas = document.getElementById('entHistMas'); if(mas) mas.onclick = ()=>{ entHistLim += 100; renderEntregasHistory(); };
 
   tbody.querySelectorAll('[data-lb]').forEach(img=>{
     img.addEventListener('click', ()=>openLightbox(img.src));
