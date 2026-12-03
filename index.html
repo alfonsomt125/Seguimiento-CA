@@ -58,7 +58,7 @@
     touch-action: manipulation;
     -webkit-font-smoothing:antialiased;
   }
-  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 80px;display:flow-root;}
+  .wrap{max-width:none;margin:0 auto;padding:28px 32px 80px;display:flow-root;}
   /* module selector */
   .selector-wrap{
     min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;
@@ -10644,7 +10644,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-03-1152';
+const APP_VERSION = '2026-12-03-1153';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
