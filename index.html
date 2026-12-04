@@ -10689,7 +10689,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0250';
+const APP_VERSION = '2026-12-04-0307';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -16054,8 +16054,22 @@ async function rfDetectar(v, conDescriptor){
   if(!d) return {falta:'Ubica la cara dentro del óvalo'};
   const b = d.detection.box, W = v.videoWidth || 640;
   if(b.width < W*0.22) return {falta:'Acércate un poco a la cámara'};
+  if(conDescriptor && d.detection.score < 0.6) return {falta:'Quédate quieto, con buena luz'};
   return {d};
 }
+/* Junta n tomas buenas del rostro (con descriptor). Devuelve el arreglo, o null si se canceló. */
+async function rfTomas(v, n, run, msg, limiteMs){
+  const ds = [], t0 = Date.now();
+  while(ds.length < n){
+    if(run!==rfRun) return null;
+    if(limiteMs && Date.now()-t0 > limiteMs) throw new Error('No se detectó bien el rostro. Revisa la luz y que la cara quede dentro del óvalo.');
+    const r = await rfDetectar(v, true);
+    if(r.d){ ds.push(Array.from(r.d.descriptor)); rfEstado(msg+' ('+ds.length+'/'+n+')', '#03459B'); await rfEspera(120); }
+    else { rfEstado(r.falta, '#F29622'); await rfEspera(200); }
+  }
+  return ds;
+}
+const rfPromedio = ds => ds[0].map((_, i)=>ds.reduce((a, d)=>a+d[i], 0)/ds.length);
 /* Registro: 5 muestras con pequeños giros de cabeza. Requiere la autorización de habeas data. */
 function registrarRostro(t){
   rostroUI('Registrar rostro · '+t.nombre, 'Ubica la cara dentro del óvalo, con buena luz y sin gorra ni tapabocas.');
@@ -16065,16 +16079,12 @@ function registrarRostro(t){
     const run = ++rfRun; rfBotones([['Cancelar','ghost',rfCerrar]]);
     const bar = document.getElementById('rfBar'); bar.style.display = '';
     try{
-      await cargarFaceApi(); const v = await rfCamara();
+      await cargarFaceApi(); const v = await rfCamara(); await rfEspera(1200);
       const pasos = ['Mira de frente', 'Gira un poco la cabeza a la izquierda', 'Gira un poco a la derecha', 'Sube un poco la barbilla', 'Mira de frente otra vez'], descs = [];
       for(const paso of pasos){
         for(let s=4; s>0; s--){ if(run!==rfRun) return; rfEstado(paso+' · '+s, '#F29622'); await rfEspera(1000); }
-        for(;;){
-          if(run!==rfRun) return;
-          const r = await rfDetectar(v, true);
-          if(r.d){ descs.push(Array.from(r.d.descriptor)); break; }
-          rfEstado(r.falta, '#F29622'); await rfEspera(250);
-        }
+        const tomas = await rfTomas(v, 3, run, paso); if(!tomas) return;
+        descs.push(rfPromedio(tomas));
         bar.firstChild.style.width = (descs.length/pasos.length*100)+'%';
       }
       rfApagar(); rfEstado('Guardando…', '#2FBF71');
@@ -16099,19 +16109,18 @@ function verificarRostro(t, titulo){
       const run = ++rfRun; intentos++;
       rfBotones([['Cancelar','ghost',()=>fin(null)],['Firmar a mano','ghost',()=>fin('firma')]]);
       try{
-        await cargarFaceApi(); const v = rfStream ? document.getElementById('rfVideo') : await rfCamara();
-        let d = null; const t0 = Date.now();
-        while(!d){
+        await cargarFaceApi();
+        let v = document.getElementById('rfVideo');
+        if(!rfStream){ v = await rfCamara(); rfEstado('Mira de frente a la cámara…', '#F29622'); await rfEspera(1200); }
+        let res = null;
+        for(let ronda=0; ronda<2 && !(res && res.ok); ronda++){
+          const tomas = await rfTomas(v, 5, run, 'Mira de frente', 20000); if(!tomas) return;
+          rfEstado('Verificando…', '#03459B');
+          res = await huellaFn({accion:'rostro-verificar', trabajadorId:t.id, descriptor:rfPromedio(tomas), descriptores:tomas, motivo:titulo||''});
           if(run!==rfRun) return;
-          if(Date.now()-t0 > 20000) throw new Error('No se detectó bien el rostro.');
-          const r = await rfDetectar(v, true);
-          if(r.d) d = r.d; else { rfEstado(r.falta, '#F29622'); await rfEspera(200); }
         }
-        rfEstado('Verificando…', '#03459B');
-        const res = await huellaFn({accion:'rostro-verificar', trabajadorId:t.id, descriptor:Array.from(d.descriptor), motivo:titulo||''});
-        if(run!==rfRun) return;
         if(res.ok){ rfApagar(); rfEstado('✓ Es '+t.nombre, '#2FBF71'); document.getElementById('rfHint').textContent = 'Coincide con el rostro registrado.'; rfBotones([]); setTimeout(()=>fin({ok:true, id:res.id}), 1100); return; }
-        throw new Error('No coincide con el rostro registrado.');
+        throw new Error('No coincide con el rostro registrado'+(res && res.similitud!=null ? ' (similitud '+res.similitud+' %)' : '')+'.');
       }catch(e){
         if(run!==rfRun || hecho) return;
         rfEstado('✕ '+e.message, '#E5534B');

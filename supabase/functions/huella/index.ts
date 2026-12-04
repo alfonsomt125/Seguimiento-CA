@@ -75,7 +75,8 @@ async function exigirSesion(req, msg) {
   return data.user;
 }
 // Rostro: huella numérica de 128 valores (face-api). Se compara por distancia euclidiana.
-const UMBRAL_ROSTRO = 0.5;
+// 0,55: algo más tolerante que 0,5 a cambios de luz y cámara de la tableta (la verificación se hace en persona).
+const UMBRAL_ROSTRO = 0.55;
 function descriptorValido(d) { return Array.isArray(d) && d.length === 128 && d.every((x) => typeof x === 'number' && isFinite(x)); }
 function distancia(a, b) { let t = 0; for (let i = 0; i < 128; i++) { const d = a[i] - b[i]; t += d * d; } return Math.sqrt(t); }
 
@@ -190,13 +191,22 @@ const acciones = {
   // Tableta (con sesión): compara un rostro con el registrado. Guarda constancia si coincide.
   async 'rostro-verificar'(b, req) {
     await exigirSesion(req);
-    if (!descriptorValido(b.descriptor)) throw new Fallo('No se detectó bien el rostro. Intenta de nuevo.');
-    const f = await leer('face_' + String(b.trabajadorId));
+    // Varias tomas por intento (y su promedio en "descriptor"): se usa la mejor.
+    const tomas = [b.descriptor, ...(Array.isArray(b.descriptores) ? b.descriptores.slice(0, 10) : [])].filter(descriptorValido);
+    if (!tomas.length) throw new Fallo('No se detectó bien el rostro. Intenta de nuevo.');
+    const clave = 'face_' + String(b.trabajadorId), f = await leer(clave);
     if (!f) throw new Fallo('Esta persona no tiene rostro registrado.', 404);
-    const d = Math.min(...f.descs.map((x) => distancia(x, b.descriptor)));
+    const ref = [...f.descs, ...(f.extra || [])];
+    const d = Math.min(...tomas.map((t) => Math.min(...ref.map((x) => distancia(x, t)))));
     const ok = d <= UMBRAL_ROSTRO;
     let id = null;
-    if (ok) { id = tokenNuevo(); await guardar('rostroOk_' + id, { trabajadorId: String(b.trabajadorId), fecha: new Date().toISOString(), distancia: d, motivo: String(b.motivo || '').slice(0, 120) }); }
+    if (ok) {
+      id = tokenNuevo();
+      await guardar('rostroOk_' + id, { trabajadorId: String(b.trabajadorId), fecha: new Date().toISOString(), distancia: d, motivo: String(b.motivo || '').slice(0, 120) });
+      // Aprende de las verificaciones buenas (luz y cámara reales de la tableta): guarda las 5 más recientes.
+      const prom = tomas[0].map((x) => Math.round(x * 1e5) / 1e5);
+      await guardar(clave, { ...f, extra: [...(f.extra || []), prom].slice(-5) });
+    }
     return { ok, id, similitud: Math.max(0, Math.round((1 - d) * 100)) };
   },
   // Tableta: trabajadores con rostro registrado
