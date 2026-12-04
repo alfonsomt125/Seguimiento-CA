@@ -4586,7 +4586,7 @@ const storageAPI = (function(){
     return {
       async prefetch(){
         try{
-          const { data, error } = await supabaseAPI.from(TABLA_STORAGE).select('key,value');
+          const { data, error } = await supabaseAPI.from(TABLA_STORAGE).select('key,value').not('key','like','firmaEntrega_%').not('key','like','confirma_%');
           if(!error && data){ cache = {}; data.forEach(r=>{ cache[r.key] = r.value; }); }
         }catch(e){ cache = null; }
       },
@@ -10662,7 +10662,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0001';
+const APP_VERSION = '2026-12-04-0008';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -15494,6 +15494,39 @@ function comprimirFirma(src){
     im.src = src;
   });
 }
+/* Firmas fuera del listado de entregas: cada firma vive en su propia fila "firmaEntrega_<id>"
+   y la entrega solo guarda la marca FIRMA_EXT. Así guardar/cargar `entregas` no arrastra las imágenes;
+   las firmas se bajan solo cuando se ven en el historial. Sin Supabase siguen dentro de la entrega. */
+const FIRMA_EXT = 'ext', firmaCache = {};
+async function guardarFirmaEntrega(entrega, dataUrl){
+  entrega.firma = dataUrl;
+  if(!supabaseAPI) return;
+  try{ await storageAPI.set('firmaEntrega_'+entrega.id, dataUrl); firmaCache[entrega.id] = dataUrl; entrega.firma = FIRMA_EXT; }
+  catch(e){ console.warn('firma aparte', e); }
+}
+async function moverFirmasFuera(){
+  if(!supabaseAPI || cargaFallida) return;
+  const pend = entregas.filter(e=>e.firma && e.firma.startsWith('data:'));
+  if(!pend.length) return;
+  for(let i=0; i<pend.length; i+=50){
+    const lote = pend.slice(i, i+50), ahora = new Date().toISOString();
+    const { error } = await supabaseAPI.from(TABLA_STORAGE).upsert(lote.map(e=>({key:'firmaEntrega_'+e.id, value:e.firma, updated_at:ahora})), {onConflict:'key'});
+    if(error) break;
+    lote.forEach(e=>{ firmaCache[e.id] = e.firma; e.firma = FIRMA_EXT; });
+  }
+  if(pend.some(e=>e.firma===FIRMA_EXT)) await saveEntregas();
+}
+async function cargarFirmasExt(cont){
+  const imgs = [...cont.querySelectorAll('img[data-firmaext]')];
+  const falta = [...new Set(imgs.map(im=>im.dataset.firmaext).filter(id=>!(id in firmaCache)))];
+  if(falta.length && supabaseAPI){
+    try{
+      const { data } = await supabaseAPI.from(TABLA_STORAGE).select('key,value').in('key', falta.map(id=>'firmaEntrega_'+id));
+      (data||[]).forEach(r=>{ firmaCache[r.key.slice(13)] = r.value; });
+    }catch(e){ console.warn('cargar firmas', e); }
+  }
+  imgs.forEach(im=>{ const v = firmaCache[im.dataset.firmaext]; if(v) im.src = v; });
+}
 async function comprimirFirmasExistentes(){
   const grandes = entregas.filter(e=>e.firma && e.firma.startsWith('data:image/png'));
   if(!grandes.length) return;
@@ -15535,8 +15568,9 @@ async function crearEntregaConFirma(firmaDataUrlOrNull, extra){
   entregas.push({
     id: entregaId, trabajadorId: entregaTrabajadorActual.id, trabajadorNombre: entregaTrabajadorActual.nombre,
     fecha, items: carrito.map(c=>({insumoId:c.insumoId, nombre:c.nombre, cantidad:c.cantidad, unidad:c.unidad})),
-    firma: firmaDataUrlOrNull, createdAt: new Date().toISOString(), ...(extra||{})
+    firma: null, createdAt: new Date().toISOString(), ...(extra||{})
   });
+  if(firmaDataUrlOrNull) await guardarFirmaEntrega(entregas[entregas.length-1], firmaDataUrlOrNull);
   await saveEntregas();
 
   document.getElementById('firmaModalBg').classList.remove('active');
@@ -15575,7 +15609,7 @@ document.getElementById('btnConfirmarEntrega').addEventListener('click', async (
   if(resignEntregaId){
     const entrega = entregas.find(e=>e.id===resignEntregaId);
     if(entrega){
-      entrega.firma = await comprimirFirma(document.getElementById('firmaCanvas').toDataURL('image/png'));
+      await guardarFirmaEntrega(entrega, await comprimirFirma(document.getElementById('firmaCanvas').toDataURL('image/png')));
       await saveEntregas();
       showToast(`Firma de ${entrega.trabajadorNombre} registrada correctamente.`);
     }
@@ -15655,15 +15689,16 @@ function renderEntregasHistory(){
       <td>${fmtDate(e.fecha)}</td>
       <td>${esc(e.trabajadorNombre)}</td>
       <td>${esc(productos)}</td>
-      <td>${e.firma?`<img class="firma-thumb" src="${e.firma}" data-lb="1">`:e.confirmacion?`<span title="${esc(e.confirmacion.metodo)}" style="color:#1F7A5C;font-weight:500;white-space:nowrap;">✓ Confirmada ${esc(new Date(e.confirmacion.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span>`:e.confirmToken?`<button class="ghost" data-enlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Pendiente · enlace</button>`:`<button class="ghost" data-resign="${e.id}" style="color:var(--orange);border-color:var(--orange);">⚠ Firmar</button>`}</td>
+      <td>${e.firma?(e.firma===FIRMA_EXT?`<img class="firma-thumb" alt="" data-firmaext="${e.id}" data-lb="1">`:`<img class="firma-thumb" src="${e.firma}" data-lb="1">`):e.confirmacion?`<span title="${esc(e.confirmacion.metodo)}" style="color:#1F7A5C;font-weight:500;white-space:nowrap;">✓ Confirmada ${esc(new Date(e.confirmacion.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span>`:e.confirmToken?`<button class="ghost" data-enlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Pendiente · enlace</button>`:`<button class="ghost" data-resign="${e.id}" style="color:var(--orange);border-color:var(--orange);">⚠ Firmar</button>`}</td>
       <td>${(e.firma||e.confirmacion) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>' : `<button class="ghost" data-editentrega="${e.id}">Editar</button> <button class="ghost danger" data-delentrega="${e.id}">Eliminar</button>`}</td>
     </tr>`;
   }).join('') + (todas.length>rows.length ? `<tr><td colspan="5" style="text-align:center;"><button class="ghost" id="entHistMas">Mostrar 100 más (${todas.length-rows.length} restantes)</button></td></tr>` : '') : `<tr><td colspan="5" class="empty">${entregas.length ? 'No hay entregas con esos filtros.' : 'Aún no hay entregas digitales registradas.'}</td></tr>`;
   const mas = document.getElementById('entHistMas'); if(mas) mas.onclick = ()=>{ entHistLim += 100; renderEntregasHistory(); };
 
   tbody.querySelectorAll('[data-lb]').forEach(img=>{
-    img.addEventListener('click', ()=>openLightbox(img.src));
+    img.addEventListener('click', ()=>{ if(img.src) openLightbox(img.src); });
   });
+  cargarFirmasExt(tbody);
   tbody.querySelectorAll('[data-enlace]').forEach(b=>b.addEventListener('click', ()=>mostrarEnlaceConfirma(b.dataset.enlace)));
   tbody.querySelectorAll('[data-resign]').forEach(b=>{
     b.addEventListener('click', ()=>openResignModal(b.dataset.resign));
@@ -16351,7 +16386,7 @@ async function init(){
     return;
   }
   if(usedSeed){ await saveActivities(); }
-  comprimirFirmasExistentes().catch(e=>console.warn('compresión de firmas',e));
+  comprimirFirmasExistentes().then(moverFirmasFuera).catch(e=>console.warn('compresión de firmas',e));
 
   // Todas las "marcas de versión" de sincronización se leen y guardan juntas
   // (una sola llamada de cada lado) para no saturar el límite de solicitudes

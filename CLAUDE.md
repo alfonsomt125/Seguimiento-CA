@@ -25,6 +25,7 @@ Los modales deben ir al nivel superior del HTML (antes del comentario `<!-- Moda
 
 ## Inventario (módulo `inventario`)
 - Insumos: `insumos`, `movimientos` (`tipo` entrada/salida, `entregaId`, `cuadreId`), `entregas` (con `firma` o `confirmacion`; firmada = bloqueada, ver `entregaFirmada`/`movBloqueado`).
+- Firmas de entregas: cada una en su propia fila `firmaEntrega_<id>`; la entrega guarda `firma:'ext'` (`FIRMA_EXT`). Se migran al arrancar (`moverFirmasFuera`) y se cargan solo al ver el historial (`cargarFirmasExt`). El arranque (`prefetch`) no baja filas `firmaEntrega_%` ni `confirma_%`.
 - Stock bajo: `cantidad<=0 || cantidad<stockMin`. Stock mínimo automático = 30 % del consumo mensual redondeado hacia arriba (no en Biblioteca), editable.
 - Promedio real (`consPorMes`): total entregado ÷ meses con entregas; columna "Último mes"; detalle mes a mes con picos (> 1,5× promedio). Los movimientos "Ajuste de inventario…" no cuentan como consumo.
 - Movimientos: columna "Saldo después" (`saldosMovimientos`, reconstruido hacia atrás desde el stock actual), filtros fecha/grupo.
