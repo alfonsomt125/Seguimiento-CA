@@ -19,7 +19,12 @@ const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-const db = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'));
+// Llave de servicio: la nueva (sb_secret_…) si existe; si no, la antigua service_role.
+function llaveServicio() {
+  try { const k = Object.values(JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}'))[0]; if (k) return k; } catch (_) { /* sigue */ }
+  return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+}
+const db = createClient(Deno.env.get('SUPABASE_URL'), llaveServicio());
 
 async function leer(k) {
   const { data, error } = await db.from(PRIV).select('value').eq('key', k).maybeSingle();
