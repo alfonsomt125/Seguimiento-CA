@@ -40,3 +40,9 @@ Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidac
 - La app solo acepta una confirmación con huella si `estado` la devuelve con el mismo `trabajadorId` de la entrega. El PIN sigue como respaldo.
 - Prueba de punta a punta sin red: Playwright con autenticador virtual (CDP `WebAuthn.addVirtualAuthenticator`), sirviendo las páginas bajo `https://alfonsomt125.github.io` con `route.fulfill`.
 - Cambios en entregas bloqueadas: "Solicitar cambio" (anular o modificar + motivo) guarda `entrega.cambio`; nada cambia hasta que el trabajador autoriza. Con huella: fila pública `cambio_<token>` + `autorizar.html?t=` + acciones `camb-opciones`/`camb-verificar`/`estado-cambios` (`sincronizarCambios`). Sin huella: firma en la tableta (`cambioFirmaId`, se puede "Firmar después"). `aplicarCambio` revierte los movimientos de la entrega y crea los nuevos; resultado en `entrega.anulada` (fila tachada) o `entrega.modificada`. Rechazo: `cambio.estado='rechazado'`.
+
+## Verificación por rostro (tableta)
+- face-api (`@vladmandic/face-api@1.7.15` desde jsdelivr, ~8 MB la primera vez): `cargarFaceApi`, `registrarRostro(t)` (5 muestras + casilla de habeas data), `verificarRostro(t)` (parpadeo por EAR `rfEAR` + comparación). No se guardan fotos.
+- La función `huella` guarda `face_<trabajadorId>` (descriptores) y compara (`rostro-verificar`, umbral 0,5; deja `rostroOk_<id>`); `rostro-registrar` y `rostros` exigen sesión.
+- En la ventana de firma, `prepararRostroEnFirma` muestra "🙂 Verificar rostro" y lo inicia solo (entrega nueva sin huella en el celular, firma pendiente o cambio). Resultado: `confirmacion.metodo = 'Rostro verificado en la tableta'`; cambios con `metodo:'rostro'`.
+- Prueba: `getUserMedia` reemplazado por `canvas.captureStream()` con una cara de `node_modules/@vladmandic/face-api/demo/sample*.jpg`; el parpadeo se simula envolviendo `rfEAR`.

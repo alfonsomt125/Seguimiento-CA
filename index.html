@@ -3924,6 +3924,7 @@
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="ghost" id="btnCancelFirma">Cancelar</button>
         <button class="ghost" id="btnEnviarConfirmar" title="Registra la entrega y envía un enlace al celular de la persona para confirmar con su PIN">📲 Enviar al celular</button>
+        <button class="ghost" id="btnVerificarRostro" style="display:none;" title="Confirma mirando a la cámara de la tableta">🙂 Verificar rostro</button>
         <button class="ghost" id="btnFirmarDespues" title="Registra la entrega ahora y guarda la firma más tarde">🕐 Firmar después</button>
         <button class="primary" id="btnConfirmarEntrega">Confirmar entrega</button>
       </div>
@@ -10663,7 +10664,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0207';
+const APP_VERSION = '2026-12-04-0221';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -15243,7 +15244,7 @@ function openEntregaCart(t){
   document.getElementById('entregaFecha').value = todayISO();
   document.getElementById('entregaTrabajadorNombre').textContent = t.nombre;
   document.getElementById('entregaTrabajadorCargo').textContent = [t.cargo, t.area].filter(Boolean).join(' · ');
-  renderHuellaEstado(t); cargarHuellaRegistrados().then(()=>{ if(entregaTrabajadorActual===t) renderHuellaEstado(t); });
+  renderHuellaEstado(t); Promise.all([cargarHuellaRegistrados(), cargarRostros()]).then(()=>{ if(entregaTrabajadorActual===t) renderHuellaEstado(t); });
   document.getElementById('entregaProdSearch').value = '';
   document.getElementById('entregaStepWorker').style.display = 'none';
   document.getElementById('entregaStepCart').style.display = 'block';
@@ -15380,6 +15381,7 @@ document.getElementById('btnCerrarEntrega').addEventListener('click', ()=>{
   document.getElementById('btnFirmarDespues').style.display = 'inline-block';
   document.getElementById('btnEnviarConfirmar').style.display = 'inline-block';
   document.getElementById('firmaModalBg').classList.add('active');
+  prepararRostroEnFirma(entregaTrabajadorActual.id, !huellaRegistrados.has(entregaTrabajadorActual.id));
 });
 document.getElementById('btnCancelFirma').addEventListener('click', ()=>{
   resignEntregaId = null; if(cambioFirmaId){ cambioFirmaId = null; firmaModoCambio(false); }
@@ -15703,7 +15705,7 @@ function renderEntregasHistory(){
       <td${tch}>${fmtDate(e.fecha)}</td>
       <td${tch}>${esc(e.trabajadorNombre)}</td>
       <td${tch}>${esc(productos)}${nota}</td>
-      <td>${e.anulada ? `<span style="display:inline-block;font-size:11px;font-weight:700;color:#B3261E;background:#FCE8E6;border-radius:20px;padding:3px 9px;">ANULADA</span>${firmaCambioHtml(e.anulada.firma)}<br><small style="color:var(--gray);">${fCorta(e.anulada.fecha)} · ${esc(e.anulada.motivo)} · autorizó ${esc(e.trabajadorNombre)} ${e.anulada.metodo==='huella'?'con huella':'con firma'}</small>` : e.modificada ? `<span style="color:#1F7A5C;font-weight:600;white-space:nowrap;">${e.modificada.metodo==='huella'?'👆 Cambio aprobado con huella':'✍ Cambio firmado'}</span>${firmaCambioHtml(e.modificada.firma)}` : e.firma?(e.firma===FIRMA_EXT?`<img class="firma-thumb" alt="" data-firmaext="${e.id}" data-lb="1">`:`<img class="firma-thumb" src="${e.firma}" data-lb="1">`):e.confirmacion?`<span title="${esc(e.confirmacion.metodo)}" style="color:#1F7A5C;font-weight:500;white-space:nowrap;">${/Huella/.test(e.confirmacion.metodo||'')?'👆 Confirmada con huella':'✓ Confirmada'} ${esc(new Date(e.confirmacion.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span>`:e.confirmToken?`<button class="ghost" data-enlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Pendiente · enlace</button>`:`<button class="ghost" data-resign="${e.id}" style="color:var(--orange);border-color:var(--orange);">⚠ Firmar</button>`}</td>
+      <td>${e.anulada ? `<span style="display:inline-block;font-size:11px;font-weight:700;color:#B3261E;background:#FCE8E6;border-radius:20px;padding:3px 9px;">ANULADA</span>${firmaCambioHtml(e.anulada.firma)}<br><small style="color:var(--gray);">${fCorta(e.anulada.fecha)} · ${esc(e.anulada.motivo)} · autorizó ${esc(e.trabajadorNombre)} ${e.anulada.metodo==='huella'?'con huella':e.anulada.metodo==='rostro'?'por rostro':'con firma'}</small>` : e.modificada ? `<span style="color:#1F7A5C;font-weight:600;white-space:nowrap;">${e.modificada.metodo==='huella'?'👆 Cambio aprobado con huella':e.modificada.metodo==='rostro'?'🙂 Cambio aprobado por rostro':'✍ Cambio firmado'}</span>${firmaCambioHtml(e.modificada.firma)}` : e.firma?(e.firma===FIRMA_EXT?`<img class="firma-thumb" alt="" data-firmaext="${e.id}" data-lb="1">`:`<img class="firma-thumb" src="${e.firma}" data-lb="1">`):e.confirmacion?`<span title="${esc(e.confirmacion.metodo)}" style="color:#1F7A5C;font-weight:500;white-space:nowrap;">${/Huella/.test(e.confirmacion.metodo||'')?'👆 Confirmada con huella':/Rostro/.test(e.confirmacion.metodo||'')?'🙂 Verificada por rostro':'✓ Confirmada'} ${esc(new Date(e.confirmacion.fecha).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</span>`:e.confirmToken?`<button class="ghost" data-enlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Pendiente · enlace</button>`:`<button class="ghost" data-resign="${e.id}" style="color:var(--orange);border-color:var(--orange);">⚠ Firmar</button>`}</td>
       <td>${e.anulada ? '<span style="color:#1F7A5C;">🔒</span>' : (cam && cam.estado==='pendiente') ? (cam.via==='huella' ? `<button class="ghost" data-cambenlace="${e.id}" style="color:var(--orange);border-color:var(--orange);">⏳ Cambio pendiente · enlace</button>` : `<button class="ghost" data-cambfirma="${e.id}" style="color:var(--orange);border-color:var(--orange);">✍ Firmar cambio</button>`) : (e.firma||e.confirmacion) ? '<span title="Entrega firmada: no se puede modificar" style="color:#1F7A5C;font-weight:600;font-size:12px;white-space:nowrap;">🔒 Firmada</span>'+(cam && cam.estado==='rechazado' ? '<br><small style="color:#B3261E;font-weight:600;">✕ Cambio rechazado por el trabajador</small>' : '')+`<br><button class="ghost" data-cambio="${e.id}" style="font-size:12px;padding:5px 10px;margin-top:4px;">Solicitar cambio</button>` : `<button class="ghost" data-editentrega="${e.id}">Editar</button> <button class="ghost danger" data-delentrega="${e.id}">Eliminar</button>`}</td>
     </tr>`;
   }).join('') + (todas.length>rows.length ? `<tr><td colspan="5" style="text-align:center;"><button class="ghost" id="entHistMas">Mostrar 100 más (${todas.length-rows.length} restantes)</button></td></tr>` : '') : `<tr><td colspan="5" class="empty">${entregas.length ? 'No hay entregas con esos filtros.' : 'Aún no hay entregas digitales registradas.'}</td></tr>`;
@@ -15773,6 +15775,7 @@ function openResignModal(entregaId){
   document.getElementById('btnFirmarDespues').style.display = 'none';
   document.getElementById('btnEnviarConfirmar').style.display = 'none';
   document.getElementById('firmaModalBg').classList.add('active');
+  prepararRostroEnFirma(entrega.trabajadorId, true);
 }
 
 
@@ -15820,6 +15823,9 @@ function renderHuellaEstado(t){
   el.innerHTML = `<span style="font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;${si?'background:#E3F4EC;color:#1F7A5C;':'background:#F3F4F7;color:#6D7388;'}">${si?'✓ Huella registrada':'Sin celular registrado'}</span> <button class="ghost" type="button" id="btnRegHuella" style="font-size:12px;padding:4px 10px;margin-left:6px;">${si?'Cambiar celular':'Registrar celular'}</button>`;
   document.getElementById('btnRegHuella').onclick = ()=>abrirRegistroHuella(t);
   const tr = trabajadores.find(x=>x.id===t.id); if(!tr) return;
+  const ro = document.createElement('span'), siR = rostrosRegistrados.has(t.id);
+  ro.innerHTML = ` <span style="font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;margin-left:8px;${siR?'background:#E3F4EC;color:#1F7A5C;':'background:#F3F4F7;color:#6D7388;'}">${siR?'🙂 Rostro registrado':'Sin rostro registrado'}</span> <button class="ghost" type="button" style="font-size:12px;padding:4px 10px;margin-left:6px;">${siR?'Actualizar rostro':'🙂 Registrar rostro'}</button>`;
+  el.appendChild(ro); ro.querySelector('button').onclick = ()=>registrarRostro(tr);
   const cel = document.createElement('span'); cel.style.cssText = 'margin-left:10px;font-size:12px;color:var(--gray);';
   cel.innerHTML = `📱 WhatsApp: ${tr.celular ? esc(tr.celular) : 'sin número'} <button class="ghost" type="button" style="font-size:12px;padding:4px 10px;margin-left:4px;">${tr.celular?'Cambiar número':'Agregar número'}</button>`;
   el.appendChild(cel);
@@ -15909,6 +15915,165 @@ document.getElementById('btnEnviarConfirmar').addEventListener('click', async ()
   if(!enviarWa(w, t, txtConfirma(entrega, URL_CONFIRMAR+'?t='+token))) mostrarEnlaceConfirma(entrega.id);
 });
 /* ============================================================
+   ROSTRO: registro y verificación facial en la tableta (face-api, en el navegador).
+   No se guardan fotos: solo la huella numérica (128 valores), que se guarda y compara en la
+   función "huella" (tabla privada). Prueba de persona viva: parpadeo (EAR de los ojos). */
+const FACE_CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
+let rostrosRegistrados = new Set(), faceListo = null, rfStream = null, rfRun = 0;
+async function cargarRostros(){ try{ rostrosRegistrados = new Set((await huellaFn({accion:'rostros'})).ids||[]); }catch(e){ console.warn('rostros', e); } }
+function cargarFaceApi(){
+  if(faceListo) return faceListo;
+  faceListo = (window.faceapi ? Promise.resolve() : new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = FACE_CDN+'dist/face-api.js'; sc.onload = res; sc.onerror = ()=>rej(new Error('No se pudo cargar el reconocimiento facial. Revisa la conexión.')); document.head.appendChild(sc); }))
+    .then(()=>Promise.all(['tinyFaceDetector','faceLandmark68Net','faceRecognitionNet'].map(n=>faceapi.nets[n].loadFromUri(FACE_CDN+'model'))))
+    .catch(e=>{ faceListo = null; throw e; });
+  return faceListo;
+}
+function rostroUI(titulo, hint){
+  let bg = document.getElementById('rostroModal');
+  if(!bg){ bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'rostroModal'; document.body.appendChild(bg); }
+  bg.innerHTML = `<div class="modal" style="max-width:560px;width:96vw;"><h3 style="margin:0 0 2px;">${esc(titulo)}</h3><p class="hint" id="rfHint" style="margin:0 0 10px;">${esc(hint)}</p>
+    <div style="position:relative;border-radius:14px;overflow:hidden;background:#111;aspect-ratio:4/3;">
+      <video id="rfVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1);"></video>
+      <div id="rfOval" style="position:absolute;left:50%;top:48%;width:46%;height:74%;transform:translate(-50%,-50%);border-radius:50%;border:4px solid #F29622;box-shadow:0 0 0 999px rgba(0,0,0,.45);"></div>
+      <div id="rfTag" style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(1,22,50,.9);color:#fff;font-size:13px;padding:7px 14px;border-radius:20px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;">Cargando reconocimiento facial…</div>
+    </div>
+    <div id="rfBar" style="height:6px;background:#E8EDF5;border-radius:6px;margin-top:10px;overflow:hidden;display:none;"><i style="display:block;height:100%;width:0;background:#2FBF71;transition:width .3s;"></i></div>
+    <div id="rfExtra"></div><div class="modal-actions" id="rfBtns" style="flex-wrap:wrap;"></div></div>`;
+  bg.classList.add('active');
+  return bg;
+}
+function rfBotones(lista){ const c = document.getElementById('rfBtns'); c.innerHTML = ''; lista.forEach(([txt, cls, fn])=>{ const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; b.onclick = fn; c.appendChild(b); }); }
+function rfEstado(tag, color){ const t = document.getElementById('rfTag'), o = document.getElementById('rfOval'); if(t) t.textContent = tag; if(o && color) o.style.borderColor = color; }
+function rfApagar(){ rfRun++; if(rfStream){ rfStream.getTracks().forEach(t=>t.stop()); rfStream = null; } }
+function rfCerrar(){ rfApagar(); const bg = document.getElementById('rostroModal'); if(bg) bg.classList.remove('active'); }
+async function rfCamara(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador no permite usar la cámara.');
+  try{ rfStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false}); }
+  catch(e){ throw new Error('No se pudo abrir la cámara. Revisa que la página tenga permiso de cámara.'); }
+  const v = document.getElementById('rfVideo'); v.srcObject = rfStream; await v.play(); return v;
+}
+const rfEspera = ms => new Promise(r=>setTimeout(r, ms));
+async function rfDetectar(v, conDescriptor){
+  const op = new faceapi.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:0.5});
+  const d = conDescriptor ? await faceapi.detectSingleFace(v, op).withFaceLandmarks().withFaceDescriptor() : await faceapi.detectSingleFace(v, op).withFaceLandmarks();
+  if(!d) return {falta:'Ubica la cara dentro del óvalo'};
+  const b = d.detection.box, W = v.videoWidth || 640;
+  if(b.width < W*0.22) return {falta:'Acércate un poco a la cámara'};
+  return {d};
+}
+function rfEAR(lm){
+  const dist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y), e = p=>(dist(p[1],p[5]) + dist(p[2],p[4])) / (2*dist(p[0],p[3]));
+  return (e(lm.getLeftEye()) + e(lm.getRightEye())) / 2;
+}
+/* Registro: 5 muestras con pequeños giros de cabeza. Requiere la autorización de habeas data. */
+function registrarRostro(t){
+  rostroUI('Registrar rostro · '+t.nombre, 'Ubica la cara dentro del óvalo, con buena luz y sin gorra ni tapabocas.');
+  document.getElementById('rfExtra').innerHTML = `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px;"><input type="checkbox" id="rfAut" style="margin-top:3px;"> ${esc(t.nombre)} autorizó el tratamiento de sus datos biométricos (habeas data del colegio).</label>`;
+  const empezar = async ()=>{
+    if(!document.getElementById('rfAut').checked){ showToast('Primero marca la autorización de habeas data.'); return; }
+    const run = ++rfRun; rfBotones([['Cancelar','ghost',rfCerrar]]);
+    const bar = document.getElementById('rfBar'); bar.style.display = '';
+    try{
+      await cargarFaceApi(); const v = await rfCamara();
+      const pasos = ['Mira de frente', 'Gira un poco la cabeza a la izquierda', 'Gira un poco a la derecha', 'Sube un poco la barbilla', 'Mira de frente otra vez'], descs = [];
+      for(const paso of pasos){
+        rfEstado(paso+'…', '#F29622'); await rfEspera(900);
+        for(;;){
+          if(run!==rfRun) return;
+          const r = await rfDetectar(v, true);
+          if(r.d){ descs.push(Array.from(r.d.descriptor)); break; }
+          rfEstado(r.falta, '#F29622'); await rfEspera(250);
+        }
+        bar.firstChild.style.width = (descs.length/pasos.length*100)+'%';
+      }
+      rfApagar(); rfEstado('Guardando…', '#2FBF71');
+      await huellaFn({accion:'rostro-registrar', trabajadorId:t.id, nombre:t.nombre, descriptores:descs, autorizado:true});
+      rostrosRegistrados.add(t.id);
+      rfEstado('✓ Rostro registrado ('+descs.length+' muestras)', '#2FBF71');
+      document.getElementById('rfHint').textContent = 'Listo. Desde ahora puede confirmar entregas mirando a la cámara.';
+      rfBotones([['Cerrar','primary',rfCerrar]]);
+      if(entregaTrabajadorActual && entregaTrabajadorActual.id===t.id) renderHuellaEstado(entregaTrabajadorActual);
+    }catch(e){ if(run!==rfRun) return; rfApagar(); rfEstado('✕ '+e.message, '#E5534B'); rfBotones([['Cerrar','ghost',rfCerrar],['Intentar de nuevo','primary',empezar]]); }
+  };
+  rfBotones([['Cancelar','ghost',rfCerrar],['Empezar','primary',empezar]]);
+}
+/* Verificación: parpadeo + comparación en el servidor. Resuelve {ok,id} si coincide, 'firma' si se
+   elige firmar a mano, o null si se cancela. Máximo 3 intentos. */
+function verificarRostro(t, titulo){
+  return new Promise(resolve=>{
+    let intentos = 0, hecho = false;
+    const fin = r=>{ if(hecho) return; hecho = true; rfCerrar(); resolve(r); };
+    rostroUI((titulo||'Verificar rostro')+' · '+t.nombre, 'Mira a la cámara y parpadea una vez.');
+    const intentar = async ()=>{
+      const run = ++rfRun; intentos++;
+      rfBotones([['Cancelar','ghost',()=>fin(null)],['Firmar a mano','ghost',()=>fin('firma')]]);
+      try{
+        await cargarFaceApi(); const v = rfStream ? document.getElementById('rfVideo') : await rfCamara();
+        let base = 0, cerrado = false, parpadeo = false; const t0 = Date.now();
+        while(!parpadeo){
+          if(run!==rfRun) return;
+          if(Date.now()-t0 > 20000) throw new Error('No se detectó el parpadeo.');
+          const r = await rfDetectar(v, false);
+          if(!r.d){ rfEstado(r.falta, '#F29622'); base = 0; cerrado = false; await rfEspera(150); continue; }
+          const ear = rfEAR(r.d.landmarks);
+          base = base ? Math.max(ear, base*0.97) : ear;
+          if(!cerrado && ear < base*0.72) cerrado = true;
+          else if(cerrado && ear > base*0.88) parpadeo = true;
+          rfEstado(cerrado ? 'Abre los ojos…' : '👁 Parpadea una vez…', '#F29622');
+        }
+        rfEstado('Verificando…', '#03459B');
+        let d = null; for(let k=0; k<10 && !d; k++){ if(run!==rfRun) return; const r = await rfDetectar(v, true); d = r.d; }
+        if(!d) throw new Error('No se detectó bien el rostro.');
+        const res = await huellaFn({accion:'rostro-verificar', trabajadorId:t.id, descriptor:Array.from(d.descriptor), motivo:titulo||''});
+        if(run!==rfRun) return;
+        if(res.ok){ rfApagar(); rfEstado('✓ Es '+t.nombre, '#2FBF71'); document.getElementById('rfHint').textContent = 'Coincide con el rostro registrado.'; rfBotones([]); setTimeout(()=>fin({ok:true, id:res.id}), 1100); return; }
+        throw new Error('No coincide con el rostro registrado.');
+      }catch(e){
+        if(run!==rfRun || hecho) return;
+        rfEstado('✕ '+e.message, '#E5534B');
+        rfBotones(intentos < 3 ? [['Cancelar','ghost',()=>fin(null)],['Intentar de nuevo','ghost',intentar],['Firmar a mano','primary',()=>fin('firma')]] : [['Cancelar','ghost',()=>fin(null)],['Firmar a mano','primary',()=>fin('firma')]]);
+        if(intentos >= 3) document.getElementById('rfHint').textContent = 'Se agotaron los 3 intentos: confirma con la firma.';
+      }
+    };
+    intentar();
+  });
+}
+/* En la ventana de firma (entrega nueva, firma pendiente o cambio): ofrece el rostro si está registrado */
+async function prepararRostroEnFirma(trabajadorId, auto){
+  const b = document.getElementById('btnVerificarRostro'); b.style.display = 'none';
+  if(!trabajadorId) return;
+  if(!rostrosRegistrados.has(trabajadorId)) await cargarRostros();
+  if(!rostrosRegistrados.has(trabajadorId) || !document.getElementById('firmaModalBg').classList.contains('active')) return;
+  b.style.display = 'inline-block';
+  if(auto) usarRostro();
+}
+async function usarRostro(){
+  const modo = cambioFirmaId ? 'cambio' : resignEntregaId ? 'resign' : 'nueva';
+  const e = modo==='cambio' ? entregas.find(x=>x.id===cambioFirmaId) : modo==='resign' ? entregas.find(x=>x.id===resignEntregaId) : null;
+  const t = e ? {id:e.trabajadorId, nombre:e.trabajadorNombre} : entregaTrabajadorActual;
+  if(!t) return;
+  const r = await verificarRostro(t, modo==='cambio' ? 'Autorizar cambio' : 'Confirmar entrega');
+  if(!r || !r.ok) return;
+  const conf = {fecha:new Date().toISOString(), metodo:'Rostro verificado en la tableta', verifId:r.id};
+  if(modo==='cambio'){
+    cambioFirmaId = null; firmaModoCambio(false); document.getElementById('firmaModalBg').classList.remove('active');
+    if(e && e.cambio) await aplicarCambio(e, 'rostro');
+    return;
+  }
+  if(modo==='resign'){
+    resignEntregaId = null; document.getElementById('firmaModalBg').classList.remove('active');
+    if(e){ e.confirmacion = conf; await saveEntregas(); renderEntregasHistory(); showToast(`Entrega de ${e.trabajadorNombre} verificada por rostro.`); }
+    return;
+  }
+  const nombre = t.nombre;
+  if(await crearEntregaConFirma(null, {confirmacion: conf})){
+    showToast(`Entrega a ${nombre} verificada por rostro.`);
+    populateInvFilters(); populateMovSelects(); renderPanelCards(); renderMovimientosTable(); renderMovimientosAllTable(); renderTrabajadorTiles(); renderEntregasHistory();
+  }
+}
+document.getElementById('btnVerificarRostro').addEventListener('click', usarRostro);
+
+/* ============================================================
    CAMBIOS EN ENTREGAS BLOQUEADAS (firmadas o confirmadas): anular o modificar solo con
    autorización del trabajador — huella desde su celular (autorizar.html) o firma en la tableta.
    La solicitud vive en entrega.cambio; nada cambia (stock, movimientos) hasta que se aprueba.
@@ -15926,7 +16091,8 @@ function refrescarInventario(){
 }
 async function abrirSolicitudCambio(id){
   const e = entregas.find(x=>x.id===id); if(!e || e.anulada) return;
-  await cargarHuellaRegistrados();
+  await Promise.all([cargarHuellaRegistrados(), cargarRostros()]);
+  const conRostro = !!e.trabajadorId && rostrosRegistrados.has(e.trabajadorId);
   const conHuella = !!e.trabajadorId && huellaRegistrados.has(e.trabajadorId);
   let tipo = 'modificar', motivo = '';
   const nuevos = e.items.map(it=>({...it}));
@@ -15944,8 +16110,8 @@ async function abrirSolicitudCambio(id){
         <p class="hint" style="margin:6px 0 0;">Pon 0 para quitar un producto.</p>`}
       <div class="field" style="margin-top:12px;"><label>Motivo</label><textarea id="cambMotivo" rows="2" style="width:100%;">${esc(motivo)}</textarea></div>
       <div class="modal-actions" style="flex-wrap:wrap;"><button class="ghost" type="button" id="cambCancelar">Cancelar</button>
-        ${conHuella ? `<button class="primary" type="button" data-cenviar="huella">Enviar al celular de ${esc(e.trabajadorNombre)}</button>` : `<button class="ghost" type="button" data-cenviar="despues">Firmar después</button><button class="primary" type="button" data-cenviar="ahora">Firmar ahora en la tableta</button>`}</div>
-      <p class="hint" style="margin:8px 0 0;">${conHuella ? 'Tiene huella registrada: se le envía un enlace por WhatsApp para aprobar con su huella.' : 'No tiene huella registrada: debe firmar en persona. “Firmar después” deja la solicitud abierta en el historial.'}</p></div>`;
+        ${conHuella ? `<button class="primary" type="button" data-cenviar="huella">Enviar al celular de ${esc(e.trabajadorNombre)}</button>` : `<button class="ghost" type="button" data-cenviar="despues">Firmar después</button><button class="primary" type="button" data-cenviar="ahora">${conRostro?'Autorizar ahora en la tableta':'Firmar ahora en la tableta'}</button>`}</div>
+      <p class="hint" style="margin:8px 0 0;">${conHuella ? 'Tiene huella registrada: se le envía un enlace por WhatsApp para aprobar con su huella.' : (conRostro ? 'No tiene huella en su celular: autoriza en persona con su rostro (o firma). “Firmar después” deja la solicitud abierta en el historial.' : 'No tiene huella registrada: debe firmar en persona. “Firmar después” deja la solicitud abierta en el historial.')}</p></div>`;
     bg.querySelectorAll('[data-ctipo]').forEach(b=>b.onclick = ()=>{ tipo = b.dataset.ctipo; pintar(); });
     bg.querySelectorAll('[data-cq]').forEach(inp=>inp.oninput = ()=>{ nuevos[+inp.dataset.cq].cantidad = Number(inp.value)||0; });
     document.getElementById('cambMotivo').oninput = ev=>{ motivo = ev.target.value; };
@@ -16017,6 +16183,7 @@ function abrirFirmaCambio(id){
   document.getElementById('btnEnviarConfirmar').style.display = 'none';
   document.getElementById('btnFirmarDespues').style.display = 'inline-block';
   document.getElementById('firmaModalBg').classList.add('active');
+  prepararRostroEnFirma(e.trabajadorId, true);
 }
 /* Aplica un cambio ya autorizado: revierte los movimientos de la entrega y, si es modificación,
    crea los nuevos (descontando stock). metodo: 'huella' | 'firma' (con la imagen de la firma). */

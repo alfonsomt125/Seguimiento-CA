@@ -68,12 +68,21 @@ async function verificarHuella(ch, resp) {
   cred.counter = v.authenticationInfo.newCounter; await guardar('pk_' + ch.trabajadorId, pk);
 }
 
+async function exigirSesion(req, msg) {
+  const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  const { data } = await db.auth.getUser(jwt);
+  if (!data || !data.user) throw new Fallo(msg || 'Inicia sesión en la app.', 401);
+  return data.user;
+}
+// Rostro: huella numérica de 128 valores (face-api). Se compara por distancia euclidiana.
+const UMBRAL_ROSTRO = 0.5;
+function descriptorValido(d) { return Array.isArray(d) && d.length === 128 && d.every((x) => typeof x === 'number' && isFinite(x)); }
+function distancia(a, b) { let t = 0; for (let i = 0; i < 128; i++) { const d = a[i] - b[i]; t += d * d; } return Math.sqrt(t); }
+
 const acciones = {
   // Desde la app (usuario con sesión): crea el enlace de registro de un trabajador
   async 'reg-crear'(b, req) {
-    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-    const { data } = await db.auth.getUser(jwt);
-    if (!data || !data.user) throw new Fallo('Inicia sesión en la app para registrar celulares.', 401);
+    await exigirSesion(req, 'Inicia sesión en la app para registrar celulares.');
     if (!b.trabajadorId || !b.nombre) throw new Fallo('Falta el trabajador.');
     const t = tokenNuevo();
     await guardar('reg_' + t, { trabajadorId: String(b.trabajadorId), nombre: String(b.nombre).slice(0, 80), vence: Date.now() + VENCE_REGISTRO });
@@ -169,6 +178,33 @@ const acciones = {
     const { data, error } = await db.from(PRIV).select('key,value').in('key', ts.map((t) => 'cambioOk_' + t));
     if (error) throw error;
     return { cambios: (data || []).map((r) => ({ t: r.key.slice(9), trabajadorId: r.value.trabajadorId, decision: r.value.decision, fecha: r.value.fecha })) };
+  },
+  // Tableta (con sesión): registra el rostro de un trabajador (varias muestras, sin fotos)
+  async 'rostro-registrar'(b, req) {
+    await exigirSesion(req);
+    const ds = Array.isArray(b.descriptores) ? b.descriptores.filter(descriptorValido).slice(0, 10) : [];
+    if (!b.trabajadorId || ds.length < 3) throw new Fallo('Faltan muestras del rostro. Intenta de nuevo.');
+    await guardar('face_' + String(b.trabajadorId), { nombre: String(b.nombre || '').slice(0, 80), descs: ds.map((d) => d.map((x) => Math.round(x * 1e5) / 1e5)), creado: new Date().toISOString(), autorizado: !!b.autorizado });
+    return { ok: true };
+  },
+  // Tableta (con sesión): compara un rostro con el registrado. Guarda constancia si coincide.
+  async 'rostro-verificar'(b, req) {
+    await exigirSesion(req);
+    if (!descriptorValido(b.descriptor)) throw new Fallo('No se detectó bien el rostro. Intenta de nuevo.');
+    const f = await leer('face_' + String(b.trabajadorId));
+    if (!f) throw new Fallo('Esta persona no tiene rostro registrado.', 404);
+    const d = Math.min(...f.descs.map((x) => distancia(x, b.descriptor)));
+    const ok = d <= UMBRAL_ROSTRO;
+    let id = null;
+    if (ok) { id = tokenNuevo(); await guardar('rostroOk_' + id, { trabajadorId: String(b.trabajadorId), fecha: new Date().toISOString(), distancia: d, motivo: String(b.motivo || '').slice(0, 120) }); }
+    return { ok, id, similitud: Math.max(0, Math.round((1 - d) * 100)) };
+  },
+  // Tableta: trabajadores con rostro registrado
+  async 'rostros'(b, req) {
+    await exigirSesion(req);
+    const { data, error } = await db.from(PRIV).select('key').like('key', 'face_%');
+    if (error) throw error;
+    return { ids: (data || []).map((r) => r.key.slice(5)) };
   },
   // App: trabajadores con celular registrado
   async 'registrados'() {
