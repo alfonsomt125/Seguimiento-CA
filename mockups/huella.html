@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta: confirmación con huella</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:'Poppins',sans-serif;background:#E9EEF6;color:#011632}
+header{background:#011632;color:#fff;padding:22px 28px}header small{color:#F29622;letter-spacing:.12em;font-size:11px;text-transform:uppercase}header h1{margin:4px 0 0;font-size:22px;font-weight:600}
+.paso{max-width:1180px;margin:26px auto;padding:0 20px}.paso>h2{font-size:16px;margin:0 0 4px}.paso>p{font-size:13px;color:#5D6B82;margin:0 0 16px;max-width:760px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#F29622;color:#fff;font-size:13px;margin-right:8px}
+.fila{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.tel{width:300px;height:610px;background:#F6F8FC;border:10px solid #0b1220;border-radius:38px;overflow:hidden;position:relative;flex:none;box-shadow:0 10px 30px #01163233}
+.tel .top{background:#011632;color:#fff;padding:26px 16px 14px}.tel .top small{display:block;font-size:9px;letter-spacing:.12em;color:#F29622;text-transform:uppercase}.tel .top b{font-size:14px;font-weight:500}
+.tel .box{padding:12px}.card{background:#fff;border:1px solid #E1E7F0;border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{font-size:14px;margin:0 0 4px;font-weight:600}.card p{font-size:12px;color:#5D6B82;margin:0 0 8px;line-height:1.5}
+ul{margin:0;padding:0;list-style:none}li{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #F0F3F8}li:last-child{border:0}li b{color:#03459B}
+.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:12px;background:#03459B;color:#fff;font-size:14px;font-weight:500;margin-top:10px}
+.btn.alt{background:#fff;color:#03459B;border:1.5px solid #CBD5E4}.link{font-size:12px;color:#03459B;text-align:center;margin-top:10px;text-decoration:underline}
+.fp{width:74px;height:74px;margin:6px auto 4px;border-radius:50%;background:#E8F0FB;display:grid;place-items:center;font-size:38px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:20px 18px 26px;box-shadow:0 -6px 24px #0003;text-align:center}
+.sheet .fp{background:#FFF3E2}.sheet b{display:block;font-size:14px}.sheet span{font-size:12px;color:#5D6B82}
+.dim{position:absolute;inset:0;background:#01163266}.ok{text-align:center}.tick{font-size:44px;color:#1F7A5C}
+.nota{font-size:11.5px;color:#5D6B82;max-width:300px;margin-top:8px;line-height:1.45}
+.desk{background:#fff;border-radius:16px;box-shadow:0 6px 20px #01163218;padding:18px;flex:1;min-width:440px}
+.desk h4{margin:0 0 12px;font-size:15px}.trab{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F0F3F8;font-size:13px}
+.av{width:34px;height:34px;border-radius:50%;background:#03459B;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}.pill.si{background:#E3F4EC;color:#1F7A5C}.pill.no{background:#F3F4F7;color:#6D7388}
+.gb{margin-left:auto;font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1.5px solid #CBD5E4;background:#fff;color:#03459B}
+.modal{border:1px solid #E1E7F0;border-radius:14px;padding:16px;margin-top:14px;display:flex;gap:16px;align-items:center;background:#F9FBFE}
+.qr{width:120px;height:120px;flex:none;background:repeating-conic-gradient(#011632 0 25%,#fff 0 50%) 0 0/16px 16px;border:6px solid #fff;outline:1px solid #E1E7F0;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:#6D7388;font-size:11px;padding:8px;border-bottom:1px solid #E1E7F0}td{padding:9px 8px;border-bottom:1px solid #F0F3F8}
+.okt{color:#1F7A5C;font-weight:600;white-space:nowrap}.lock{color:#1F7A5C;font-size:11.5px;font-weight:600}
+</style></head><body>
+<header><small>Propuesta para aprobar · no es la app real</small><h1>Confirmación de entregas con huella o rostro del celular</h1></header>
+
+<section class="paso"><h2><span class="num">1</span>En la app: registrar el celular del trabajador (una sola vez)</h2>
+<p>En Entrega Digital › Trabajadores, cada persona muestra si ya tiene celular registrado. El botón genera un enlace y un QR de un solo uso (vence en 24 h) para abrirlo en el celular del trabajador.</p>
+<div class="fila"><div class="desk"><h4>Trabajadores</h4>
+<div class="trab"><div class="av">MM</div><div><b>Miguel M.</b><br><small style="color:#6D7388">Aseo</small></div><span class="pill si" style="margin-left:14px">✓ Huella registrada</span><button class="gb">Cambiar celular</button></div>
+<div class="trab"><div class="av">CS</div><div><b>Carmenza S.</b><br><small style="color:#6D7388">Aseo</small></div><span class="pill no" style="margin-left:14px">Sin celular registrado</span><button class="gb">Registrar celular</button></div>
+<div class="modal"><div class="qr"></div><div><b style="font-size:14px">Registrar celular de Carmenza S.</b><p style="font-size:12px;color:#5D6B82;margin:6px 0 10px">Que escanee este código con su celular o envíale el enlace por WhatsApp. Sirve una sola vez y vence en 24 horas.</p><button class="gb" style="margin:0">📋 Copiar enlace</button> <button class="gb" style="margin:0">WhatsApp</button></div></div>
+</div></div></section>
+
+<section class="paso"><h2><span class="num">2</span>En el celular del trabajador: crear su llave</h2>
+<p>Abre el enlace, ve su nombre y toca “Registrar mi huella”. El celular le pide la huella o el rostro y crea una llave que nunca sale del teléfono.</p>
+<div class="fila">
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Registrar mi celular</b></div><div class="box">
+<div class="card"><h3>Hola, Carmenza S.</h3><p>Vas a registrar este celular para confirmar con tu huella o tu rostro lo que recibes de Servicios Generales.</p><p>Hazlo solo en <b>tu propio celular</b>.</p></div>
+<div class="card" style="text-align:center"><div class="fp">👆</div><span class="btn">Registrar mi huella</span></div></div></div><div class="nota">Pantalla de registro.</div></div>
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Registrar mi celular</b></div><div class="box"><div class="card"><h3>Hola, Carmenza S.</h3><p>Vas a registrar este celular…</p></div></div><div class="dim"></div>
+<div class="sheet"><div class="fp">👆</div><b>Crear llave de acceso</b><span>Usa tu huella para guardar la llave de<br>“Servicios Generales”</span></div></div><div class="nota">Ventana propia del celular (Android/iPhone), no la dibuja la app.</div></div>
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Registrar mi celular</b></div><div class="box"><div class="card ok"><div class="tick">✓</div><h3>Celular registrado</h3><p>Desde ahora confirmarás tus entregas con tu huella. Ya puedes cerrar esta página.</p></div></div></div><div class="nota">Listo. En la app aparece “✓ Huella registrada”.</div></div>
+</div></section>
+
+<section class="paso"><h2><span class="num">3</span>En cada entrega: confirmar con la huella</h2>
+<p>Igual que hoy le llega el enlace por WhatsApp. Ahora el botón principal es la huella; el PIN queda como respaldo (por ejemplo, si cambió de celular y aún no lo registra).</p>
+<div class="fila">
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Confirmar recibido</b></div><div class="box">
+<div class="card"><h3>Hola, Miguel M.</h3><p>Recibiste esto el 4 dic 2026:</p><ul><li><span>Jabón líquido</span><b>2 gal</b></li><li><span>Bolsas negras</span><b>1 paq</b></li><li><span>Guantes</span><b>2 par</b></li></ul></div>
+<div class="card" style="text-align:center"><div class="fp">👆</div><span class="btn">Confirmar con mi huella</span><div class="link">Usar mi PIN</div></div></div></div><div class="nota">Pantalla de confirmación.</div></div>
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Confirmar recibido</b></div><div class="box"><div class="card"><h3>Hola, Miguel M.</h3><p>Recibiste esto el 4 dic 2026…</p></div></div><div class="dim"></div>
+<div class="sheet"><div class="fp">👆</div><b>Verifica que eres tú</b><span>Toca el sensor de huella</span></div></div><div class="nota">El celular pide la huella (o rostro, o su clave de bloqueo si no tiene sensor).</div></div>
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Confirmar recibido</b></div><div class="box"><div class="card ok"><div class="tick">✓</div><h3>Recibido confirmado</h3><p>Miguel M., quedó registrado el 4 de diciembre de 2026, 10:42 a. m., con tu huella.</p></div></div></div><div class="nota">El servidor comprobó la llave antes de marcarla.</div></div>
+</div></section>
+
+<section class="paso"><h2><span class="num">4</span>En la app: historial de entregas</h2>
+<p>La columna de firma indica el método. La entrega queda bloqueada como las firmadas.</p>
+<div class="desk" style="max-width:900px"><table><thead><tr><th>Fecha</th><th>Trabajador</th><th>Productos</th><th>Firma / confirmación</th><th></th></tr></thead><tbody>
+<tr><td>04/12/2026</td><td>Miguel M.</td><td>2 gal — Jabón líquido, 1 paq — Bolsas negras…</td><td class="okt">👆 Confirmada con huella</td><td class="lock">🔒 Firmada</td></tr>
+<tr><td>03/12/2026</td><td>Omar M.</td><td>1 und — Escoba</td><td class="okt">✓ Confirmada con PIN</td><td class="lock">🔒 Firmada</td></tr>
+<tr><td>02/12/2026</td><td>Wilson J.</td><td>3 und — Trapero</td><td><span style="display:inline-block;width:70px;height:24px;border:1px solid #E1E7F0;border-radius:4px;background:#fff;font-family:cursive;font-size:12px;text-align:center">W. Jiménez</span></td><td class="lock">🔒 Firmada</td></tr>
+</tbody></table></div></section>
+</body></html>
