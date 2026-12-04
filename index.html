@@ -10663,7 +10663,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0200';
+const APP_VERSION = '2026-12-04-0207';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -15787,7 +15787,20 @@ const URL_REGISTRO_HUELLA = 'https://alfonsomt125.github.io/Seguimiento-CA/regis
 let huellaRegistrados = new Set();
 /* WhatsApp directo al chat del trabajador: el celular se guarda en trabajador.celular desde las ventanas de enlace */
 function celularWa(c){ let d = String(c||'').replace(/\D/g,''); if(d.length===10 && d[0]==='3') d = '57'+d; return d.length>=11 && d.length<=15 ? d : ''; }
-const campoCelular = t => t ? `<div class="field" style="margin:10px 0 0;"><label>Celular de WhatsApp de ${esc(t.nombre)}</label><input type="tel" id="waCel" inputmode="tel" placeholder="300 123 4567" value="${esc(t.celular||'')}" style="width:100%;"></div>` : '';
+const campoCelular = t => !t ? '' : `${celularWa(t.celular) ? `<p class="hint" id="waCelVer" style="margin:10px 0 0;">📱 Se envía al WhatsApp de ${esc(t.nombre)}: <b>${esc(t.celular)}</b> · <a href="#" onclick="this.parentNode.style.display='none';document.getElementById('waCelEdit').style.display='';return false;">Cambiar</a></p>` : ''}<div class="field" id="waCelEdit" style="margin:10px 0 0;${celularWa(t.celular)?'display:none;':''}"><label>Celular de WhatsApp de ${esc(t.nombre)}</label><input type="tel" id="waCel" inputmode="tel" placeholder="300 123 4567" value="${esc(t.celular||'')}" style="width:100%;"></div>`;
+/* Si el trabajador ya tiene celular, el envío abre WhatsApp directo sin pasar por la ventana del enlace.
+   La pestaña se abre en el mismo clic (si no, el navegador la bloquea) y se dirige al chat al tener el enlace. */
+const ventanaWa = t => (t && celularWa(t.celular)) ? window.open('', '_blank') : null;
+function enviarWa(w, t, txt){
+  if(!w) return false;
+  if(w.closed){ return false; }
+  w.location.href = 'https://wa.me/'+celularWa(t.celular)+'?text='+encodeURIComponent(txt);
+  showToast('Se abrió WhatsApp con el chat de '+t.nombre+': toca Enviar.');
+  return true;
+}
+const txtRegistroHuella = (t, url) => `Hola ${t.nombre}, registra tu celular para confirmar con tu huella lo que recibes de Servicios Generales (hazlo en tu propio celular): ${url}`;
+const txtConfirma = (e, url) => `Hola ${e.trabajadorNombre}, confirma lo que recibiste de Servicios Generales con tu ${huellaRegistrados.has(e.trabajadorId)?'huella':'PIN personal'}: ${url}`;
+const txtCambio = (e, url) => `Hola ${e.trabajadorNombre}, Servicios Generales necesita ${e.cambio.tipo==='anular'?'anular':'modificar'} tu entrega del ${fmtDate(e.fecha)}. Revisa y autoriza con tu huella: ${url}`;
 function abrirWhatsApp(t, txt){
   const inp = document.getElementById('waCel'), v = inp ? inp.value.trim() : (t && t.celular) || '';
   if(v && !celularWa(v)){ showToast('Revisa el celular: debe tener 10 números (ej. 300 123 4567).'); return; }
@@ -15806,11 +15819,26 @@ function renderHuellaEstado(t){
   const si = huellaRegistrados.has(t.id);
   el.innerHTML = `<span style="font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;${si?'background:#E3F4EC;color:#1F7A5C;':'background:#F3F4F7;color:#6D7388;'}">${si?'✓ Huella registrada':'Sin celular registrado'}</span> <button class="ghost" type="button" id="btnRegHuella" style="font-size:12px;padding:4px 10px;margin-left:6px;">${si?'Cambiar celular':'Registrar celular'}</button>`;
   document.getElementById('btnRegHuella').onclick = ()=>abrirRegistroHuella(t);
+  const tr = trabajadores.find(x=>x.id===t.id); if(!tr) return;
+  const cel = document.createElement('span'); cel.style.cssText = 'margin-left:10px;font-size:12px;color:var(--gray);';
+  cel.innerHTML = `📱 WhatsApp: ${tr.celular ? esc(tr.celular) : 'sin número'} <button class="ghost" type="button" style="font-size:12px;padding:4px 10px;margin-left:4px;">${tr.celular?'Cambiar número':'Agregar número'}</button>`;
+  el.appendChild(cel);
+  cel.querySelector('button').onclick = ()=>{
+    cel.innerHTML = `<input type="tel" inputmode="tel" placeholder="300 123 4567" value="${esc(tr.celular||'')}" style="width:140px;padding:5px 8px;font-size:13px;"> <button class="primary" type="button" style="font-size:12px;padding:5px 10px;">Guardar</button>`;
+    const inp = cel.querySelector('input'); inp.focus();
+    cel.querySelector('button').onclick = async ()=>{
+      const v = inp.value.trim();
+      if(v && !celularWa(v)){ showToast('Revisa el celular: debe tener 10 números (ej. 300 123 4567).'); return; }
+      tr.celular = v; await saveTrabajadores(); showToast(v ? 'Celular guardado.' : 'Celular borrado.'); renderHuellaEstado(t);
+    };
+  };
 }
 async function abrirRegistroHuella(t){
-  let r; try{ r = await huellaFn({accion:'reg-crear', trabajadorId:t.id, nombre:t.nombre}); }catch(e){ showToast(e.message); return; }
+  const tr = trabajadores.find(x=>x.id===t.id) || t, w = ventanaWa(tr);
+  let r; try{ r = await huellaFn({accion:'reg-crear', trabajadorId:t.id, nombre:t.nombre}); }catch(e){ if(w) w.close(); showToast(e.message); return; }
+  enviarWa(w, tr, txtRegistroHuella(t, URL_REGISTRO_HUELLA+'?r='+r.t));
   const url = URL_REGISTRO_HUELLA+'?r='+r.t;
-  const txt = `Hola ${t.nombre}, registra tu celular para confirmar con tu huella lo que recibes de Servicios Generales (hazlo en tu propio celular): ${url}`;
+  const txt = txtRegistroHuella(t, url);
   let bg = document.getElementById('regHuellaModal');
   if(!bg){ bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'regHuellaModal'; document.body.appendChild(bg); bg.addEventListener('click', ev=>{ if(ev.target===bg) bg.classList.remove('active'); }); }
   bg.innerHTML = `<div class="modal" style="max-width:440px;"><h3 style="margin-top:0;">Registrar celular de ${esc(t.nombre)}</h3>
@@ -15853,7 +15881,7 @@ async function crearConfirmacion(entrega, t){
 function mostrarEnlaceConfirma(entregaId){
   const e = entregas.find(x=>x.id===entregaId); if(!e || !e.confirmToken) return;
   const url = URL_CONFIRMAR+'?t='+e.confirmToken, t = trabajadores.find(x=>x.id===e.trabajadorId);
-  const txt = `Hola ${e.trabajadorNombre}, confirma lo que recibiste de Servicios Generales con tu ${huellaRegistrados.has(e.trabajadorId)?'huella':'PIN personal'}: ${url}`;
+  const txt = txtConfirma(e, url);
   let bg = document.getElementById('enlaceModal');
   if(!bg){ bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'enlaceModal'; document.body.appendChild(bg); bg.addEventListener('click', ev=>{ if(ev.target===bg) bg.classList.remove('active'); }); }
   bg.innerHTML = `<div class="modal" style="max-width:420px;"><h3 style="margin-top:0;">Enlace para ${esc(e.trabajadorNombre)}</h3>
@@ -15869,14 +15897,16 @@ function mostrarEnlaceConfirma(entregaId){
 document.getElementById('btnEnviarConfirmar').addEventListener('click', async ()=>{
   if(resignEntregaId || !entregaTrabajadorActual) return;
   const t = trabajadores.find(x=>x.id===entregaTrabajadorActual.id) || entregaTrabajadorActual;
-  if(!t.pinHash && !huellaRegistrados.has(t.id) && !await pedirPin(t)) return;
+  const pidePin = !t.pinHash && !huellaRegistrados.has(t.id);
+  let w = pidePin ? null : ventanaWa(t);
+  if(pidePin && !await pedirPin(t)) return;
   const token = tokenAleatorio();
   const ok = await crearEntregaConFirma(null, {confirmToken: token});
-  if(!ok) return;
+  if(!ok){ if(w) w.close(); return; }
   const entrega = entregas[entregas.length-1];
-  try{ await crearConfirmacion(entrega, t); }catch(e){ showToast('La entrega quedó registrada, pero no se pudo crear el enlace. Ábrelo desde el historial.'); }
+  try{ await crearConfirmacion(entrega, t); }catch(e){ if(w){ w.close(); w = null; } showToast('La entrega quedó registrada, pero no se pudo crear el enlace. Ábrelo desde el historial.'); }
   populateInvFilters(); populateMovSelects(); renderPanelCards(); renderMovimientosTable(); renderMovimientosAllTable(); renderTrabajadorTiles(); renderEntregasHistory();
-  mostrarEnlaceConfirma(entrega.id);
+  if(!enviarWa(w, t, txtConfirma(entrega, URL_CONFIRMAR+'?t='+token))) mostrarEnlaceConfirma(entrega.id);
 });
 /* ============================================================
    CAMBIOS EN ENTREGAS BLOQUEADAS (firmadas o confirmadas): anular o modificar solo con
@@ -15938,24 +15968,25 @@ async function enviarSolicitudCambio(e, tipo, motivo, nuevos, modo){
     if(igual){ showToast('No cambiaste ninguna cantidad.'); return; }
   }
   const cambio = {id:uid(), tipo, motivo, items: tipo==='modificar' ? items : [], antes: e.items.map(it=>({...it})), creado: new Date().toISOString(), via: modo==='huella' ? 'huella' : 'firma', estado:'pendiente'};
+  const tr = trabajadores.find(x=>x.id===e.trabajadorId), w = modo==='huella' ? ventanaWa(tr) : null;
   if(modo==='huella'){
     cambio.token = tokenAleatorio();
     try{
       await storageAPI.set('cambio_'+cambio.token, JSON.stringify({trabajadorId:e.trabajadorId, nombre:e.trabajadorNombre, fecha:fmtDate(e.fecha), tipo, motivo, antes:itemsPub(e.items), despues:itemsPub(cambio.items), estado:'pendiente'}));
-    }catch(err){ showToast('No se pudo crear el enlace. Intenta de nuevo.'); return; }
+    }catch(err){ if(w) w.close(); showToast('No se pudo crear el enlace. Intenta de nuevo.'); return; }
   }
   e.cambio = cambio;
   await saveEntregas();
   document.getElementById('cambioModal').classList.remove('active');
   renderEntregasHistory();
-  if(modo==='huella') mostrarEnlaceCambio(e.id);
+  if(modo==='huella'){ if(!enviarWa(w, tr, txtCambio(e, URL_AUTORIZAR+'?t='+cambio.token))) mostrarEnlaceCambio(e.id); }
   else if(modo==='ahora') abrirFirmaCambio(e.id);
   else showToast('Solicitud abierta: fírmala desde el historial cuando esté la persona.');
 }
 function mostrarEnlaceCambio(id){
   const e = entregas.find(x=>x.id===id); if(!e || !e.cambio || !e.cambio.token) return;
   const url = URL_AUTORIZAR+'?t='+e.cambio.token;
-  const txt = `Hola ${e.trabajadorNombre}, Servicios Generales necesita ${e.cambio.tipo==='anular'?'anular':'modificar'} tu entrega del ${fmtDate(e.fecha)}. Revisa y autoriza con tu huella: ${url}`;
+  const txt = txtCambio(e, url);
   let bg = document.getElementById('enlaceCambioModal');
   if(!bg){ bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'enlaceCambioModal'; document.body.appendChild(bg); bg.addEventListener('click', ev=>{ if(ev.target===bg) bg.classList.remove('active'); }); }
   bg.innerHTML = `<div class="modal" style="max-width:440px;"><h3 style="margin-top:0;">Cambio pendiente · ${esc(e.trabajadorNombre)}</h3>
