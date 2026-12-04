@@ -10663,7 +10663,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0024';
+const APP_VERSION = '2026-12-04-0133';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -16492,6 +16492,25 @@ async function init(){
   if(syncVersions.patchVersion !== PATCH_VERSION){
     await applyPatches();
     syncVersions.patchVersion = PATCH_VERSION;
+  }
+
+  // una sola vez: borra la entrega de prueba de la confirmación con huella (04/12/2026, Alfonso
+  // Monserrat, 2 baterías AA + 2 AAA) y devuelve su stock. Solo si hay exactamente una que coincide.
+  if(!syncVersions.borrarPruebaHuella){
+    const prueba = entregas.filter(e=>e.fecha==='2026-12-04' && normName(e.trabajadorNombre)===normName('Alfonso Monserrat')
+      && e.confirmacion && /Huella/.test(e.confirmacion.metodo||'') && e.items.length===2
+      && e.items.every(it=>Number(it.cantidad)===2 && /bater/i.test(it.nombre)));
+    if(prueba.length===1){
+      const id = prueba[0].id;
+      movimientos.filter(m=>m.entregaId===id).forEach(m=>{
+        const ins = insumos.find(i=>i.id===m.insumoId);
+        if(ins) ins.cantidad = Number(ins.cantidad||0) + (m.tipo==='entrada' ? -m.cantidad : m.cantidad);
+      });
+      movimientos = movimientos.filter(m=>m.entregaId!==id);
+      entregas = entregas.filter(e=>e.id!==id);
+      await saveInsumos(); await saveMovimientos(); await saveEntregas();
+      syncVersions.borrarPruebaHuella = true;
+    }
   }
 
   await safeSetVersion('syncVersions', JSON.stringify(syncVersions));
