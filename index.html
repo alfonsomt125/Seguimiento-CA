@@ -10689,7 +10689,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0228';
+const APP_VERSION = '2026-12-04-0250';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -16002,7 +16002,7 @@ document.getElementById('btnEnviarConfirmar').addEventListener('click', async ()
 /* ============================================================
    ROSTRO: registro y verificación facial en la tableta (face-api, en el navegador).
    No se guardan fotos: solo la huella numérica (128 valores), que se guarda y compara en la
-   función "huella" (tabla privada). Prueba de persona viva: parpadeo (EAR de los ojos). */
+   función "huella" (tabla privada). Registro con 4 s por muestra; cámara delantera o trasera. */
 const FACE_CDN = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/';
 let rostrosRegistrados = new Set(), faceListo = null, rfStream = null, rfRun = 0;
 async function cargarRostros(){ try{ rostrosRegistrados = new Set((await huellaFn({accion:'rostros'})).ids||[]); }catch(e){ console.warn('rostros', e); } }
@@ -16018,8 +16018,9 @@ function rostroUI(titulo, hint){
   if(!bg){ bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'rostroModal'; document.body.appendChild(bg); }
   bg.innerHTML = `<div class="modal" style="max-width:560px;width:96vw;"><h3 style="margin:0 0 2px;">${esc(titulo)}</h3><p class="hint" id="rfHint" style="margin:0 0 10px;">${esc(hint)}</p>
     <div style="position:relative;border-radius:14px;overflow:hidden;background:#111;aspect-ratio:4/3;">
-      <video id="rfVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1);"></video>
+      <video id="rfVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:${rfFacing==='user'?'scaleX(-1)':'none'};"></video>
       <div id="rfOval" style="position:absolute;left:50%;top:48%;width:46%;height:74%;transform:translate(-50%,-50%);border-radius:50%;border:4px solid #F29622;box-shadow:0 0 0 999px rgba(0,0,0,.45);"></div>
+      <button type="button" id="rfCambiarCam" onclick="rfCambiarCamara()" style="position:absolute;top:10px;right:10px;z-index:2;background:rgba(1,22,50,.85);color:#fff;border:0;border-radius:20px;padding:7px 12px;font-size:13px;cursor:pointer;">🔄 Cambiar cámara</button>
       <div id="rfTag" style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(1,22,50,.9);color:#fff;font-size:13px;padding:7px 14px;border-radius:20px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;">Cargando reconocimiento facial…</div>
     </div>
     <div id="rfBar" style="height:6px;background:#E8EDF5;border-radius:6px;margin-top:10px;overflow:hidden;display:none;"><i style="display:block;height:100%;width:0;background:#2FBF71;transition:width .3s;"></i></div>
@@ -16031,11 +16032,20 @@ function rfBotones(lista){ const c = document.getElementById('rfBtns'); c.innerH
 function rfEstado(tag, color){ const t = document.getElementById('rfTag'), o = document.getElementById('rfOval'); if(t) t.textContent = tag; if(o && color) o.style.borderColor = color; }
 function rfApagar(){ rfRun++; if(rfStream){ rfStream.getTracks().forEach(t=>t.stop()); rfStream = null; } }
 function rfCerrar(){ rfApagar(); const bg = document.getElementById('rostroModal'); if(bg) bg.classList.remove('active'); }
+let rfFacing = 'user';
 async function rfCamara(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Este navegador no permite usar la cámara.');
-  try{ rfStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false}); }
+  try{ rfStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:rfFacing, width:{ideal:640}, height:{ideal:480}}, audio:false}); }
   catch(e){ throw new Error('No se pudo abrir la cámara. Revisa que la página tenga permiso de cámara.'); }
-  const v = document.getElementById('rfVideo'); v.srcObject = rfStream; await v.play(); return v;
+  const v = document.getElementById('rfVideo'); v.style.transform = rfFacing==='user' ? 'scaleX(-1)' : 'none'; v.srcObject = rfStream; await v.play(); return v;
+}
+/* Cambia entre cámara delantera y trasera; si la cámara ya está abierta, la reabre sin cortar el proceso. */
+async function rfCambiarCamara(){
+  rfFacing = rfFacing==='user' ? 'environment' : 'user';
+  const v = document.getElementById('rfVideo'); if(v) v.style.transform = rfFacing==='user' ? 'scaleX(-1)' : 'none';
+  if(!rfStream) return;
+  rfStream.getTracks().forEach(t=>t.stop()); rfStream = null;
+  try{ await rfCamara(); }catch(e){ showToast(e.message); }
 }
 const rfEspera = ms => new Promise(r=>setTimeout(r, ms));
 async function rfDetectar(v, conDescriptor){
@@ -16045,10 +16055,6 @@ async function rfDetectar(v, conDescriptor){
   const b = d.detection.box, W = v.videoWidth || 640;
   if(b.width < W*0.22) return {falta:'Acércate un poco a la cámara'};
   return {d};
-}
-function rfEAR(lm){
-  const dist = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y), e = p=>(dist(p[1],p[5]) + dist(p[2],p[4])) / (2*dist(p[0],p[3]));
-  return (e(lm.getLeftEye()) + e(lm.getRightEye())) / 2;
 }
 /* Registro: 5 muestras con pequeños giros de cabeza. Requiere la autorización de habeas data. */
 function registrarRostro(t){
@@ -16062,7 +16068,7 @@ function registrarRostro(t){
       await cargarFaceApi(); const v = await rfCamara();
       const pasos = ['Mira de frente', 'Gira un poco la cabeza a la izquierda', 'Gira un poco a la derecha', 'Sube un poco la barbilla', 'Mira de frente otra vez'], descs = [];
       for(const paso of pasos){
-        rfEstado(paso+'…', '#F29622'); await rfEspera(900);
+        for(let s=4; s>0; s--){ if(run!==rfRun) return; rfEstado(paso+' · '+s, '#F29622'); await rfEspera(1000); }
         for(;;){
           if(run!==rfRun) return;
           const r = await rfDetectar(v, true);
@@ -16082,33 +16088,26 @@ function registrarRostro(t){
   };
   rfBotones([['Cancelar','ghost',rfCerrar],['Empezar','primary',empezar]]);
 }
-/* Verificación: parpadeo + comparación en el servidor. Resuelve {ok,id} si coincide, 'firma' si se
+/* Verificación: comparación en el servidor (sin parpadeo). Resuelve {ok,id} si coincide, 'firma' si se
    elige firmar a mano, o null si se cancela. Máximo 3 intentos. */
 function verificarRostro(t, titulo){
   return new Promise(resolve=>{
     let intentos = 0, hecho = false;
     const fin = r=>{ if(hecho) return; hecho = true; rfCerrar(); resolve(r); };
-    rostroUI((titulo||'Verificar rostro')+' · '+t.nombre, 'Mira a la cámara y parpadea una vez.');
+    rostroUI((titulo||'Verificar rostro')+' · '+t.nombre, 'Mira de frente a la cámara.');
     const intentar = async ()=>{
       const run = ++rfRun; intentos++;
       rfBotones([['Cancelar','ghost',()=>fin(null)],['Firmar a mano','ghost',()=>fin('firma')]]);
       try{
         await cargarFaceApi(); const v = rfStream ? document.getElementById('rfVideo') : await rfCamara();
-        let base = 0, cerrado = false, parpadeo = false; const t0 = Date.now();
-        while(!parpadeo){
+        let d = null; const t0 = Date.now();
+        while(!d){
           if(run!==rfRun) return;
-          if(Date.now()-t0 > 20000) throw new Error('No se detectó el parpadeo.');
-          const r = await rfDetectar(v, false);
-          if(!r.d){ rfEstado(r.falta, '#F29622'); base = 0; cerrado = false; await rfEspera(150); continue; }
-          const ear = rfEAR(r.d.landmarks);
-          base = base ? Math.max(ear, base*0.97) : ear;
-          if(!cerrado && ear < base*0.72) cerrado = true;
-          else if(cerrado && ear > base*0.88) parpadeo = true;
-          rfEstado(cerrado ? 'Abre los ojos…' : '👁 Parpadea una vez…', '#F29622');
+          if(Date.now()-t0 > 20000) throw new Error('No se detectó bien el rostro.');
+          const r = await rfDetectar(v, true);
+          if(r.d) d = r.d; else { rfEstado(r.falta, '#F29622'); await rfEspera(200); }
         }
         rfEstado('Verificando…', '#03459B');
-        let d = null; for(let k=0; k<10 && !d; k++){ if(run!==rfRun) return; const r = await rfDetectar(v, true); d = r.d; }
-        if(!d) throw new Error('No se detectó bien el rostro.');
         const res = await huellaFn({accion:'rostro-verificar', trabajadorId:t.id, descriptor:Array.from(d.descriptor), motivo:titulo||''});
         if(run!==rfRun) return;
         if(res.ok){ rfApagar(); rfEstado('✓ Es '+t.nombre, '#2FBF71'); document.getElementById('rfHint').textContent = 'Coincide con el rostro registrado.'; rfBotones([]); setTimeout(()=>fin({ok:true, id:res.id}), 1100); return; }
