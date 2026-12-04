@@ -45,10 +45,27 @@ const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const limpio = (s) => String(s || '').replace(/[^A-Za-z0-9]/g, '');
 class Fallo extends Error { constructor(m, s = 400) { super(m); this.status = s; } }
 
-async function confirmaPublica(t) {
-  const { data, error } = await db.from(PUB).select('value').eq('key', 'confirma_' + t).maybeSingle();
+async function leerPublica(k) {
+  const { data, error } = await db.from(PUB).select('value').eq('key', k).maybeSingle();
   if (error) throw error;
   return data ? JSON.parse(data.value) : null;
+}
+const confirmaPublica = (t) => leerPublica('confirma_' + t);
+async function opcionesHuella(trabajadorId) {
+  const pk = trabajadorId && await leer('pk_' + trabajadorId);
+  if (!pk || !pk.creds.length) return null;
+  return generateAuthenticationOptions({ rpID: RP_ID, userVerification: 'required', allowCredentials: pk.creds.map((c) => ({ id: c.id, transports: c.transports })) });
+}
+// Verifica la huella contra el reto guardado y actualiza el contador de la llave
+async function verificarHuella(ch, resp) {
+  const pk = await leer('pk_' + ch.trabajadorId), cred = pk && pk.creds.find((c) => c.id === (resp && resp.id));
+  if (!cred) throw new Fallo('Este celular no está registrado para esta persona.', 403);
+  const v = await verifyAuthenticationResponse({
+    response: resp, expectedChallenge: ch.reto, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
+    credential: { id: cred.id, publicKey: deB64(cred.publicKey), counter: cred.counter, transports: cred.transports },
+  });
+  if (!v.verified) throw new Fallo('No se pudo verificar la huella.', 403);
+  cred.counter = v.authenticationInfo.newCounter; await guardar('pk_' + ch.trabajadorId, pk);
 }
 
 const acciones = {
@@ -92,10 +109,8 @@ const acciones = {
   async 'conf-opciones'(b) {
     const t = limpio(b.t), rec = await confirmaPublica(t);
     if (!rec) throw new Fallo('Enlace no encontrado.', 404);
-    if (!rec.trabajadorId) return { sinRegistro: true };
-    const pk = await leer('pk_' + rec.trabajadorId);
-    if (!pk || !pk.creds.length) return { sinRegistro: true };
-    const opts = await generateAuthenticationOptions({ rpID: RP_ID, userVerification: 'required', allowCredentials: pk.creds.map((c) => ({ id: c.id, transports: c.transports })) });
+    const opts = await opcionesHuella(rec.trabajadorId);
+    if (!opts) return { sinRegistro: true };
     await guardar('reto_' + t, { reto: opts.challenge, trabajadorId: rec.trabajadorId, vence: Date.now() + VENCE_RETO });
     return { opts };
   },
@@ -103,14 +118,7 @@ const acciones = {
   async 'conf-verificar'(b) {
     const t = limpio(b.t), ch = await leer('reto_' + t);
     if (!ch || ch.vence < Date.now()) throw new Fallo('La verificación tardó demasiado. Intenta de nuevo.');
-    const pk = await leer('pk_' + ch.trabajadorId), cred = pk && pk.creds.find((c) => c.id === (b.resp && b.resp.id));
-    if (!cred) throw new Fallo('Este celular no está registrado para esta persona.', 403);
-    const v = await verifyAuthenticationResponse({
-      response: b.resp, expectedChallenge: ch.reto, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
-      credential: { id: cred.id, publicKey: deB64(cred.publicKey), counter: cred.counter, transports: cred.transports },
-    });
-    if (!v.verified) throw new Fallo('No se pudo verificar la huella.', 403);
-    cred.counter = v.authenticationInfo.newCounter; await guardar('pk_' + ch.trabajadorId, pk);
+    await verificarHuella(ch, b.resp);
     const fecha = new Date().toISOString(), dispositivo = String(b.dispositivo || '').slice(0, 160);
     await guardar('conf_' + t, { trabajadorId: ch.trabajadorId, fecha, dispositivo });
     await borrar('reto_' + t);
@@ -128,6 +136,39 @@ const acciones = {
     const { data, error } = await db.from(PRIV).select('key,value').in('key', ts.map((t) => 'conf_' + t));
     if (error) throw error;
     return { confirmadas: (data || []).map((r) => ({ t: r.key.slice(5), trabajadorId: r.value.trabajadorId, fecha: r.value.fecha, dispositivo: r.value.dispositivo })) };
+  },
+  // Celular: autorizar (o rechazar) un cambio en una entrega bloqueada. La decisión queda atada al reto.
+  async 'camb-opciones'(b) {
+    const t = limpio(b.t), rec = await leerPublica('cambio_' + t);
+    if (!rec) throw new Fallo('Enlace no encontrado.', 404);
+    if (rec.estado !== 'pendiente') return { estado: rec.estado };
+    const decision = b.decision === 'rechazar' ? 'rechazar' : 'aprobar';
+    const opts = await opcionesHuella(rec.trabajadorId);
+    if (!opts) throw new Fallo('Tu celular no está registrado. Pide a Servicios Generales que lo registre.', 403);
+    await guardar('retoc_' + t, { reto: opts.challenge, trabajadorId: rec.trabajadorId, decision, vence: Date.now() + VENCE_RETO });
+    return { opts };
+  },
+  async 'camb-verificar'(b) {
+    const t = limpio(b.t), ch = await leer('retoc_' + t);
+    if (!ch || ch.vence < Date.now()) throw new Fallo('La verificación tardó demasiado. Intenta de nuevo.');
+    await verificarHuella(ch, b.resp);
+    const fecha = new Date().toISOString(), dispositivo = String(b.dispositivo || '').slice(0, 160);
+    await guardar('cambioOk_' + t, { trabajadorId: ch.trabajadorId, decision: ch.decision, fecha, dispositivo });
+    await borrar('retoc_' + t);
+    const rec = await leerPublica('cambio_' + t);
+    if (rec) {
+      Object.assign(rec, { estado: ch.decision === 'aprobar' ? 'aprobado' : 'rechazado', resueltoEn: fecha });
+      await db.from(PUB).upsert({ key: 'cambio_' + t, value: JSON.stringify(rec), updated_at: fecha }, { onConflict: 'key' });
+    }
+    return { ok: true, decision: ch.decision, fecha };
+  },
+  // App: cambios autorizados o rechazados con huella (verificados por esta función)
+  async 'estado-cambios'(b) {
+    const ts = (Array.isArray(b.tokens) ? b.tokens : []).map(limpio).filter(Boolean).slice(0, 500);
+    if (!ts.length) return { cambios: [] };
+    const { data, error } = await db.from(PRIV).select('key,value').in('key', ts.map((t) => 'cambioOk_' + t));
+    if (error) throw error;
+    return { cambios: (data || []).map((r) => ({ t: r.key.slice(9), trabajadorId: r.value.trabajadorId, decision: r.value.decision, fecha: r.value.fecha })) };
   },
   // App: trabajadores con celular registrado
   async 'registrados'() {
