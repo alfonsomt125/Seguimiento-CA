@@ -10663,7 +10663,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-04-0157';
+const APP_VERSION = '2026-12-04-0200';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -15785,6 +15785,15 @@ const URL_CONFIRMAR = 'https://alfonsomt125.github.io/Seguimiento-CA/confirmar.h
 const URL_REGISTRO_HUELLA = 'https://alfonsomt125.github.io/Seguimiento-CA/registro.html';
 /* Huella (WebAuthn): la función "huella" de Supabase guarda las llaves y verifica las confirmaciones */
 let huellaRegistrados = new Set();
+/* WhatsApp directo al chat del trabajador: el celular se guarda en trabajador.celular desde las ventanas de enlace */
+function celularWa(c){ let d = String(c||'').replace(/\D/g,''); if(d.length===10 && d[0]==='3') d = '57'+d; return d.length>=11 && d.length<=15 ? d : ''; }
+const campoCelular = t => t ? `<div class="field" style="margin:10px 0 0;"><label>Celular de WhatsApp de ${esc(t.nombre)}</label><input type="tel" id="waCel" inputmode="tel" placeholder="300 123 4567" value="${esc(t.celular||'')}" style="width:100%;"></div>` : '';
+function abrirWhatsApp(t, txt){
+  const inp = document.getElementById('waCel'), v = inp ? inp.value.trim() : (t && t.celular) || '';
+  if(v && !celularWa(v)){ showToast('Revisa el celular: debe tener 10 números (ej. 300 123 4567).'); return; }
+  window.open('https://wa.me/'+celularWa(v)+'?text='+encodeURIComponent(txt), '_blank');
+  if(t && inp && v!==(t.celular||'')){ t.celular = v; saveTrabajadores(); }
+}
 async function huellaFn(body){
   if(!supabaseAPI) throw new Error('Sin conexión con Supabase.');
   const { data, error } = await supabaseAPI.functions.invoke('huella', { body });
@@ -15807,12 +15816,12 @@ async function abrirRegistroHuella(t){
   bg.innerHTML = `<div class="modal" style="max-width:440px;"><h3 style="margin-top:0;">Registrar celular de ${esc(t.nombre)}</h3>
     <p class="hint" style="margin:0 0 10px;">Que escanee el código con su celular o envíale el enlace por WhatsApp. Sirve una sola vez y vence en 24 horas.</p>
     <div id="regHuellaQr" style="display:flex;justify-content:center;margin:6px 0 12px;min-height:40px;"></div>
-    <input type="text" readonly value="${esc(url)}" style="width:100%;font-size:12px;" onclick="this.select()">
+    <input type="text" readonly value="${esc(url)}" style="width:100%;font-size:12px;" onclick="this.select()">${campoCelular(trabajadores.find(x=>x.id===t.id))}
     <div class="modal-actions" style="flex-wrap:wrap;"><button class="ghost" id="regHCerrar" type="button">Cerrar</button><button class="ghost" id="regHCopiar" type="button">Copiar enlace</button><button class="primary" id="regHWa" type="button">WhatsApp</button></div></div>`;
   bg.classList.add('active');
   document.getElementById('regHCerrar').onclick = ()=>{ bg.classList.remove('active'); cargarHuellaRegistrados().then(()=>renderHuellaEstado(entregaTrabajadorActual)); };
   document.getElementById('regHCopiar').onclick = async ()=>{ try{ await navigator.clipboard.writeText(url); showToast('Enlace copiado.'); }catch(_){ showToast('Selecciona el enlace y cópialo.'); } };
-  document.getElementById('regHWa').onclick = ()=>window.open('https://wa.me/?text='+encodeURIComponent(txt), '_blank');
+  document.getElementById('regHWa').onclick = ()=>abrirWhatsApp(trabajadores.find(x=>x.id===t.id), txt);
   const pintarQr = ()=>{ const q = qrcode(0,'M'); q.addData(url); q.make(); document.getElementById('regHuellaQr').innerHTML = q.createSvgTag({cellSize:4, margin:2}); };
   if(window.qrcode) pintarQr();
   else { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; sc.onload = pintarQr; document.head.appendChild(sc); }
@@ -15848,13 +15857,13 @@ function mostrarEnlaceConfirma(entregaId){
   let bg = document.getElementById('enlaceModal');
   if(!bg){ bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'enlaceModal'; document.body.appendChild(bg); bg.addEventListener('click', ev=>{ if(ev.target===bg) bg.classList.remove('active'); }); }
   bg.innerHTML = `<div class="modal" style="max-width:420px;"><h3 style="margin-top:0;">Enlace para ${esc(e.trabajadorNombre)}</h3>
-    <p class="hint" style="margin:0 0 10px;">Envíaselo por WhatsApp. La persona lo abre en su celular, ve lo que recibió y confirma con su PIN.</p>
-    <input type="text" readonly value="${esc(url)}" style="width:100%;font-size:12px;" onclick="this.select()">
+    <p class="hint" style="margin:0 0 10px;">Envíaselo por WhatsApp. La persona lo abre en su celular, ve lo que recibió y confirma con su ${huellaRegistrados.has(e.trabajadorId)?'huella':'PIN'}. Guarda su celular para que WhatsApp abra directo su chat.</p>
+    <input type="text" readonly value="${esc(url)}" style="width:100%;font-size:12px;" onclick="this.select()">${campoCelular(t)}
     <div class="modal-actions" style="flex-wrap:wrap;"><button class="ghost" id="enlCerrar" type="button">Cerrar</button><button class="ghost" id="enlCopiar" type="button">Copiar enlace</button><button class="ghost" id="enlPin" type="button">Cambiar PIN</button><button class="primary" id="enlWa" type="button">Enviar por WhatsApp</button></div></div>`;
   bg.classList.add('active');
   document.getElementById('enlCerrar').onclick = ()=>bg.classList.remove('active');
   document.getElementById('enlCopiar').onclick = async ()=>{ try{ await navigator.clipboard.writeText(url); showToast('Enlace copiado.'); }catch(_){ showToast('Selecciona el enlace y cópialo.'); } };
-  document.getElementById('enlWa').onclick = ()=>window.open('https://wa.me/?text='+encodeURIComponent(txt), '_blank');
+  document.getElementById('enlWa').onclick = ()=>abrirWhatsApp(t, txt);
   document.getElementById('enlPin').onclick = async ()=>{ if(t && await pedirPin(t)){ await crearConfirmacion(e, t); showToast('PIN actualizado en este enlace.'); } };
 }
 document.getElementById('btnEnviarConfirmar').addEventListener('click', async ()=>{
@@ -15952,12 +15961,12 @@ function mostrarEnlaceCambio(id){
   bg.innerHTML = `<div class="modal" style="max-width:440px;"><h3 style="margin-top:0;">Cambio pendiente · ${esc(e.trabajadorNombre)}</h3>
     <p class="hint" style="margin:0 0 6px;">${e.cambio.tipo==='anular'?'Anular la entrega':'Modificar: '+esc(itemsTxt(e.cambio.items))} · Motivo: ${esc(e.cambio.motivo)}</p>
     <p class="hint" style="margin:0 0 10px;">Envíale este enlace por WhatsApp. Lo abre en su celular y aprueba (o rechaza) con su huella.</p>
-    <input type="text" readonly value="${esc(url)}" style="width:100%;font-size:12px;" onclick="this.select()">
+    <input type="text" readonly value="${esc(url)}" style="width:100%;font-size:12px;" onclick="this.select()">${campoCelular(trabajadores.find(x=>x.id===e.trabajadorId))}
     <div class="modal-actions" style="flex-wrap:wrap;"><button class="ghost danger" id="ecCancelarSol" type="button">Cancelar solicitud</button><button class="ghost" id="ecCerrar" type="button">Cerrar</button><button class="ghost" id="ecCopiar" type="button">Copiar enlace</button><button class="primary" id="ecWa" type="button">WhatsApp</button></div></div>`;
   bg.classList.add('active');
   document.getElementById('ecCerrar').onclick = ()=>bg.classList.remove('active');
   document.getElementById('ecCopiar').onclick = async ()=>{ try{ await navigator.clipboard.writeText(url); showToast('Enlace copiado.'); }catch(_){ showToast('Selecciona el enlace y cópialo.'); } };
-  document.getElementById('ecWa').onclick = ()=>window.open('https://wa.me/?text='+encodeURIComponent(txt), '_blank');
+  document.getElementById('ecWa').onclick = ()=>abrirWhatsApp(trabajadores.find(x=>x.id===e.trabajadorId), txt);
   document.getElementById('ecCancelarSol').onclick = async ()=>{ bg.classList.remove('active'); await cancelarSolicitudCambio(e.id); };
 }
 async function cancelarSolicitudCambio(id){
