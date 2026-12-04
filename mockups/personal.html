@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Propuesta: pestaña Personal</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{margin:0;font-family:'Poppins',sans-serif;background:#E9EEF6;color:#011632}
+header{background:#011632;color:#fff;padding:22px 28px}header small{color:#F29622;letter-spacing:.12em;font-size:11px;text-transform:uppercase}header h1{margin:4px 0 0;font-size:22px;font-weight:600}
+.paso{max-width:1180px;margin:26px auto;padding:0 20px}.paso>h2{font-size:16px;margin:0 0 4px}.paso>p{font-size:13px;color:#5D6B82;margin:0 0 16px;max-width:760px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#F29622;color:#fff;font-size:13px;margin-right:8px}
+.fila{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.tel{width:300px;height:610px;background:#F6F8FC;border:10px solid #0b1220;border-radius:38px;overflow:hidden;position:relative;flex:none;box-shadow:0 10px 30px #01163233}
+.tel .top{background:#011632;color:#fff;padding:26px 16px 14px}.tel .top small{display:block;font-size:9px;letter-spacing:.12em;color:#F29622;text-transform:uppercase}.tel .top b{font-size:14px;font-weight:500}
+.tel .box{padding:12px}.card{background:#fff;border:1px solid #E1E7F0;border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{font-size:14px;margin:0 0 4px;font-weight:600}.card p{font-size:12px;color:#5D6B82;margin:0 0 8px;line-height:1.5}
+ul{margin:0;padding:0;list-style:none}li{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #F0F3F8}li:last-child{border:0}li b{color:#03459B}
+.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:12px;background:#03459B;color:#fff;font-size:14px;font-weight:500;margin-top:10px}
+.btn.alt{background:#fff;color:#03459B;border:1.5px solid #CBD5E4}.link{font-size:12px;color:#03459B;text-align:center;margin-top:10px;text-decoration:underline}
+.fp{width:74px;height:74px;margin:6px auto 4px;border-radius:50%;background:#E8F0FB;display:grid;place-items:center;font-size:38px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:20px 18px 26px;box-shadow:0 -6px 24px #0003;text-align:center}
+.sheet .fp{background:#FFF3E2}.sheet b{display:block;font-size:14px}.sheet span{font-size:12px;color:#5D6B82}
+.dim{position:absolute;inset:0;background:#01163266}.ok{text-align:center}.tick{font-size:44px;color:#1F7A5C}
+.nota{font-size:11.5px;color:#5D6B82;max-width:300px;margin-top:8px;line-height:1.45}
+.desk{background:#fff;border-radius:16px;box-shadow:0 6px 20px #01163218;padding:18px;flex:1;min-width:440px}
+.desk h4{margin:0 0 12px;font-size:15px}.trab{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F0F3F8;font-size:13px}
+.av{width:34px;height:34px;border-radius:50%;background:#03459B;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}.pill.si{background:#E3F4EC;color:#1F7A5C}.pill.no{background:#F3F4F7;color:#6D7388}
+.gb{margin-left:auto;font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1.5px solid #CBD5E4;background:#fff;color:#03459B}
+.modal{border:1px solid #E1E7F0;border-radius:14px;padding:16px;margin-top:14px;display:flex;gap:16px;align-items:center;background:#F9FBFE}
+.qr{width:120px;height:120px;flex:none;background:repeating-conic-gradient(#011632 0 25%,#fff 0 50%) 0 0/16px 16px;border:6px solid #fff;outline:1px solid #E1E7F0;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:#6D7388;font-size:11px;padding:8px;border-bottom:1px solid #E1E7F0}td{padding:9px 8px;border-bottom:1px solid #F0F3F8}
+.okt{color:#1F7A5C;font-weight:600;white-space:nowrap}.lock{color:#1F7A5C;font-size:11.5px;font-weight:600}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.tabs span{background:#fff;border-radius:12px;padding:10px 16px;font-size:13px;color:#5D6B82;box-shadow:0 2px 8px #01163212}.tabs span.on{background:#03459B;color:#fff;font-weight:600}
+.kpis{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}.kpi{background:#fff;border-radius:14px;padding:12px 16px;min-width:150px;box-shadow:0 2px 8px #01163212}.kpi b{display:block;font-size:24px}.kpi small{color:#6D7388;font-size:12px}
+.tools{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}.in{flex:1;min-width:200px;border:1.5px solid #CBD5E4;border-radius:10px;padding:9px 12px;font-size:13px;color:#9AA3B2;background:#fff}
+.pills span{font-size:12px;padding:6px 12px;border-radius:20px;background:#F0F3F8;color:#5D6B82;margin-right:4px}.pills span.on{background:#011632;color:#fff}
+.bp{background:#F29622;color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600}
+.ic{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600;margin:1px;display:inline-block}.ic.si{background:#E3F4EC;color:#1F7A5C}.ic.no{background:#F3F4F7;color:#9AA3B2}
+.form{background:#fff;border-radius:16px;box-shadow:0 10px 30px #01163233;padding:20px;width:560px;flex:none}
+.form h4{margin:0 0 12px;font-size:16px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.f label{display:block;font-size:11.5px;color:#5D6B82;margin-bottom:4px}.f div{border:1.5px solid #CBD5E4;border-radius:10px;padding:8px 10px;font-size:13px;min-height:18px}
+.sec{border-top:1px solid #E1E7F0;margin-top:14px;padding-top:12px}.sec h5{margin:0 0 8px;font-size:12px;letter-spacing:.06em;color:#6D7388;text-transform:uppercase}
+.ver{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px}.ver span:first-child{width:26px;text-align:center;font-size:18px}.ver .gb{margin-left:auto}
+.acts{display:flex;gap:8px;margin-top:16px}.acts b{border:1.5px solid #CBD5E4;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:600;color:#03459B}.acts b.p{background:#03459B;color:#fff;border-color:#03459B}
+.btnc{font:inherit;font-size:12px;padding:6px 12px;border-radius:8px;border:1.5px solid #CBD5E4;background:#fff;color:#03459B}</style></head><body>
+</head><body>
+<header><small>Propuesta para aprobar · no es la app real</small><h1>Gestión de Inventario › nueva pestaña “👥 Personal”</h1></header>
+<section class="paso"><h2><span class="num">1</span>La pestaña</h2>
+<p>Una quinta pestaña junto a las actuales. Lista a todas las personas que reciben insumos, con su información y qué métodos de verificación tienen listos.</p>
+<div class="tabs"><span>📊 Inv. Disponible</span><span>📥 Entrada de Insumos</span><span>📤 Salida de Insumos</span><span>🔁 Movimientos</span><span class="on">👥 Personal</span></div>
+<div class="kpis"><div class="kpi"><b>41</b><small>Personas</small></div><div class="kpi"><b style="color:#1F7A5C">12</b><small>👆 Con huella en el celular</small></div><div class="kpi"><b style="color:#1F7A5C">18</b><small>🙂 Con rostro registrado</small></div><div class="kpi"><b style="color:#B36B0C">9</b><small>📱 Sin número de WhatsApp</small></div></div>
+<div class="desk" style="max-width:1100px"><div class="tools"><div class="in">Buscar por nombre, cargo o área…</div><div class="pills"><span class="on">Todos · 41</span><span>🔧 Mantenimiento · 16</span><span>🗂️ Administrativo · 25</span><span>Sin verificación · 7</span></div><span class="bp">+ Nueva persona</span></div>
+<table><thead><tr><th>Nombre</th><th>Cargo · Área</th><th>Grupo</th><th>WhatsApp</th><th>Verificación</th><th></th></tr></thead><tbody>
+<tr><td><b>Miguel M.</b></td><td>Operario · Aseo</td><td>🔧 Mantenimiento</td><td>300 123 4567</td><td><span class="ic si">👆 Huella</span><span class="ic si">🙂 Rostro</span><span class="ic si">🔢 PIN</span></td><td><button class="btnc">Editar</button></td></tr>
+<tr><td><b>Carmenza Sánchez</b></td><td>Seguridad</td><td>🗂️ Administrativo</td><td style="color:#B36B0C">Sin número</td><td><span class="ic no">👆 Huella</span><span class="ic si">🙂 Rostro</span><span class="ic no">🔢 PIN</span></td><td><button class="btnc">Editar</button></td></tr>
+<tr><td><b>Omar M.</b></td><td>Operario · Logística</td><td>🔧 Mantenimiento</td><td>310 987 6543</td><td><span class="ic no">👆 Huella</span><span class="ic no">🙂 Rostro</span><span class="ic no">🔢 PIN</span> <small style="color:#B3261E">solo firma</small></td><td><button class="btnc">Editar</button></td></tr>
+</tbody></table></div></section>
+<section class="paso"><h2><span class="num">2</span>Crear / editar persona</h2>
+<p>Una sola ventana con los datos y la verificación. Desde aquí se registra el celular (huella), el rostro y el PIN, sin tener que ir a hacer una entrega.</p>
+<div class="fila"><div class="form"><h4>Editar persona · Miguel M.</h4>
+<div class="g2"><div class="f" style="grid-column:1/-1"><label>Nombre completo</label><div>Miguel Martínez</div></div>
+<div class="f"><label>Cédula (opcional)</label><div>1.045.678.901</div></div><div class="f"><label>Celular de WhatsApp</label><div>300 123 4567</div></div>
+<div class="f"><label>Cargo</label><div>Operario</div></div><div class="f"><label>Área / Bloque</label><div>Aseo</div></div>
+<div class="f"><label>Grupo</label><div>🔧 Mantenimiento ▾</div></div><div class="f"><label>Estado</label><div>✓ Activo ▾</div></div></div>
+<div class="sec"><h5>Verificación para entregas (en orden de uso)</h5>
+<div class="ver"><span>👆</span><div><b>Huella en su celular</b><br><small style="color:#1F7A5C">Registrada el 04/12/2026</small></div><button class="gb">Cambiar celular</button></div>
+<div class="ver"><span>🙂</span><div><b>Rostro</b><br><small style="color:#1F7A5C">Registrado · autorizó habeas data</small></div><button class="gb">Actualizar rostro</button></div>
+<div class="ver"><span>🔢</span><div><b>PIN personal</b> <small style="color:#6D7388">(respaldo del enlace)</small><br><small style="color:#1F7A5C">Asignado</small></div><button class="gb">Cambiar PIN</button></div>
+<div class="ver"><span>✍</span><div><b>Firma manual</b><br><small style="color:#6D7388">Siempre disponible</small></div></div></div>
+<div class="acts"><b style="color:#B3261E;border-color:#F1C4BF;margin-right:auto">Eliminar</b><b>Cancelar</b><b class="p">Guardar</b></div></div>
+<div style="max-width:380px"><p class="nota" style="max-width:none;font-size:12.5px"><b>Notas</b><br>• “Inactivo” la oculta de Salida de Insumos sin borrar su historial (útil si alguien se retira).<br>• “Eliminar” mantiene la confirmación de escribir el nombre.<br>• Los registros de huella y rostro siguen guardándose en la tabla privada; aquí solo se ve si existen.<br>• En Salida de Insumos queda igual el listado de tarjetas para escoger a quién entregar.</p></div></div></section>
+</body></html>
