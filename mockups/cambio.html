@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Propuesta: cambios en entregas bloqueadas</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><style>
+*{box-sizing:border-box}body{margin:0;font-family:'Poppins',sans-serif;background:#E9EEF6;color:#011632}
+header{background:#011632;color:#fff;padding:22px 28px}header small{color:#F29622;letter-spacing:.12em;font-size:11px;text-transform:uppercase}header h1{margin:4px 0 0;font-size:22px;font-weight:600}
+.paso{max-width:1180px;margin:26px auto;padding:0 20px}.paso>h2{font-size:16px;margin:0 0 4px}.paso>p{font-size:13px;color:#5D6B82;margin:0 0 16px;max-width:760px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#F29622;color:#fff;font-size:13px;margin-right:8px}
+.fila{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.tel{width:300px;height:610px;background:#F6F8FC;border:10px solid #0b1220;border-radius:38px;overflow:hidden;position:relative;flex:none;box-shadow:0 10px 30px #01163233}
+.tel .top{background:#011632;color:#fff;padding:26px 16px 14px}.tel .top small{display:block;font-size:9px;letter-spacing:.12em;color:#F29622;text-transform:uppercase}.tel .top b{font-size:14px;font-weight:500}
+.tel .box{padding:12px}.card{background:#fff;border:1px solid #E1E7F0;border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{font-size:14px;margin:0 0 4px;font-weight:600}.card p{font-size:12px;color:#5D6B82;margin:0 0 8px;line-height:1.5}
+ul{margin:0;padding:0;list-style:none}li{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #F0F3F8}li:last-child{border:0}li b{color:#03459B}
+.btn{display:block;width:100%;text-align:center;padding:13px;border-radius:12px;background:#03459B;color:#fff;font-size:14px;font-weight:500;margin-top:10px}
+.btn.alt{background:#fff;color:#03459B;border:1.5px solid #CBD5E4}.link{font-size:12px;color:#03459B;text-align:center;margin-top:10px;text-decoration:underline}
+.fp{width:74px;height:74px;margin:6px auto 4px;border-radius:50%;background:#E8F0FB;display:grid;place-items:center;font-size:38px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:20px 18px 26px;box-shadow:0 -6px 24px #0003;text-align:center}
+.sheet .fp{background:#FFF3E2}.sheet b{display:block;font-size:14px}.sheet span{font-size:12px;color:#5D6B82}
+.dim{position:absolute;inset:0;background:#01163266}.ok{text-align:center}.tick{font-size:44px;color:#1F7A5C}
+.nota{font-size:11.5px;color:#5D6B82;max-width:300px;margin-top:8px;line-height:1.45}
+.desk{background:#fff;border-radius:16px;box-shadow:0 6px 20px #01163218;padding:18px;flex:1;min-width:440px}
+.desk h4{margin:0 0 12px;font-size:15px}.trab{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #F0F3F8;font-size:13px}
+.av{width:34px;height:34px;border-radius:50%;background:#03459B;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600}.pill.si{background:#E3F4EC;color:#1F7A5C}.pill.no{background:#F3F4F7;color:#6D7388}
+.gb{margin-left:auto;font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1.5px solid #CBD5E4;background:#fff;color:#03459B}
+.modal{border:1px solid #E1E7F0;border-radius:14px;padding:16px;margin-top:14px;display:flex;gap:16px;align-items:center;background:#F9FBFE}
+.qr{width:120px;height:120px;flex:none;background:repeating-conic-gradient(#011632 0 25%,#fff 0 50%) 0 0/16px 16px;border:6px solid #fff;outline:1px solid #E1E7F0;border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:#6D7388;font-size:11px;padding:8px;border-bottom:1px solid #E1E7F0}td{padding:9px 8px;border-bottom:1px solid #F0F3F8}
+.okt{color:#1F7A5C;font-weight:600;white-space:nowrap}.lock{color:#1F7A5C;font-size:11.5px;font-weight:600}
+.tach td{text-decoration:line-through;color:#9AA3B2}.tach td.nt{text-decoration:none}
+.anul{display:inline-block;font-size:11px;font-weight:700;color:#B3261E;background:#FCE8E6;border-radius:20px;padding:3px 9px;text-decoration:none}
+.pend{display:inline-block;font-size:11.5px;font-weight:600;color:#B36B0C;border:1.5px solid #F29622;border-radius:10px;padding:6px 10px;background:#fff}
+.btnc{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1.5px solid #CBD5E4;background:#fff;color:#03459B;margin:2px 0}
+.mod{background:#fff;border-radius:16px;box-shadow:0 10px 30px #01163233;padding:20px;width:460px;flex:none}
+.mod h4{margin:0 0 4px;font-size:16px}.mod .hint{font-size:12px;color:#5D6B82;margin:0 0 12px}
+.seg{display:flex;background:#F0F3F8;border-radius:12px;padding:4px;margin-bottom:14px}.seg span{flex:1;text-align:center;padding:8px;font-size:13px;border-radius:9px;color:#5D6B82}.seg span.on{background:#fff;color:#011632;font-weight:600;box-shadow:0 1px 4px #0001}
+.it{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 0;border-bottom:1px solid #F0F3F8}.it .q{width:56px;padding:5px;border:1.5px solid #CBD5E4;border-radius:8px;text-align:center;font:inherit;font-size:13px}.it s{color:#9AA3B2}
+.ta{width:100%;border:1.5px solid #CBD5E4;border-radius:10px;padding:8px;font:inherit;font-size:13px;min-height:54px;margin-top:4px;color:#011632}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}.acts b{font-size:13px;padding:9px 14px;border-radius:10px;border:1.5px solid #CBD5E4;color:#03459B;font-weight:500}.acts b.p{background:#03459B;color:#fff;border-color:#03459B}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cmp div{background:#F6F8FC;border-radius:10px;padding:8px;font-size:12px}.cmp div b{display:block;font-size:10.5px;color:#6D7388;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.cv{height:120px;border:1.5px dashed #CBD5E4;border-radius:12px;display:grid;place-items:center;color:#9AA3B2;font-size:13px;font-family:cursive;margin-top:8px}
+.btn.red{background:#fff;color:#B3261E;border:1.5px solid #F1C4BF}
+</style></head><body>
+</head><body>
+<header><small>Propuesta para aprobar · no es la app real</small><h1>Anular o modificar una entrega firmada (lo autoriza el trabajador)</h1></header>
+
+<section class="paso"><h2><span class="num">1</span>En el historial: “Solicitar cambio”</h2>
+<p>Las entregas firmadas o confirmadas siguen sin Editar/Eliminar. En su lugar aparece “Solicitar cambio”.</p>
+<div class="desk" style="max-width:1000px"><table><thead><tr><th>Fecha</th><th>Trabajador</th><th>Productos</th><th>Firma / confirmación</th><th></th></tr></thead><tbody>
+<tr><td>04/12/2026</td><td>Miguel M.</td><td>2 gal — Jabón líquido, 1 paq — Bolsas negras</td><td class="okt">👆 Confirmada con huella</td><td><span class="lock">🔒 Firmada</span><br><button class="btnc">Solicitar cambio</button></td></tr>
+</tbody></table></div></section>
+
+<section class="paso"><h2><span class="num">2</span>Ventana “Solicitar cambio”</h2>
+<p>Eliges Anular o Modificar y escribes el motivo (obligatorio). Nada cambia todavía: ni el stock ni la entrega.</p>
+<div class="fila">
+<div class="mod"><h4>Solicitar cambio · Miguel M.</h4><p class="hint">Entrega del 04/12/2026 · confirmada con huella</p>
+<div class="seg"><span>Anular entrega</span><span class="on">Modificar</span></div>
+<div class="it"><span style="flex:1">Jabón líquido</span><s>2</s> → <input class="q" value="1"> gal</div>
+<div class="it"><span style="flex:1">Bolsas negras</span><s>1</s> → <input class="q" value="1"> paq</div>
+<div class="it" style="color:#03459B;border:0">+ Agregar producto</div>
+<label style="font-size:12px;color:#5D6B82;display:block;margin-top:10px">Motivo</label><div class="ta">Se registró 2 galones pero solo se entregó 1.</div>
+<div class="acts"><b>Cancelar</b><b class="p">Enviar al celular de Miguel</b></div>
+<p class="hint" style="margin:10px 0 0">Miguel tiene huella registrada → se envía enlace por WhatsApp.</p></div>
+<div class="mod"><h4>Solicitar cambio · Carmenza S.</h4><p class="hint">Entrega del 03/12/2026 · firmada en la tableta</p>
+<div class="seg"><span class="on">Anular entrega</span><span>Modificar</span></div>
+<p style="font-size:13px;margin:0 0 4px">Se devolverá al stock: <b>3 und — Trapero</b></p>
+<label style="font-size:12px;color:#5D6B82;display:block;margin-top:10px">Motivo</label><div class="ta">Entrega duplicada por error.</div>
+<div class="acts"><b>Cancelar</b><b>Firmar después</b><b class="p">Firmar ahora en la tableta</b></div>
+<p class="hint" style="margin:10px 0 0">Carmenza no tiene huella registrada → debe firmar en persona. “Firmar después” deja la solicitud abierta.</p></div>
+</div></section>
+
+<section class="paso"><h2><span class="num">3</span>El trabajador autoriza</h2>
+<p>Con huella: abre el enlace en su celular, compara antes y después y aprueba (o rechaza). Sin huella: firma en la tableta viendo el mismo resumen. La solicitud queda abierta hasta que firme.</p>
+<div class="fila">
+<div><div class="tel"><div class="top"><small>Colegio Americano · Servicios Generales</small><b>Autorizar cambio</b></div><div class="box">
+<div class="card"><h3>Hola, Miguel M.</h3><p>Servicios Generales quiere <b>modificar</b> tu entrega del 04/12/2026.</p>
+<div class="cmp"><div><b>Antes</b>2 gal Jabón líquido<br>1 paq Bolsas negras</div><div><b>Después</b>1 gal Jabón líquido<br>1 paq Bolsas negras</div></div>
+<p style="margin:10px 0 0"><b>Motivo:</b> Se registró 2 galones pero solo se entregó 1.</p></div>
+<div class="card" style="text-align:center;padding:12px"><span class="btn" style="margin-top:0">👆 Aprobar con mi huella</span><span class="btn red">No estoy de acuerdo</span></div></div></div><div class="nota">Celular del trabajador (con huella registrada).</div></div>
+<div class="mod" style="width:420px"><h4>Firma para autorizar el cambio</h4><p class="hint">Carmenza S. · Anular entrega del 03/12/2026</p>
+<div class="cmp"><div><b>Antes</b>3 und Trapero</div><div><b>Después</b><span style="color:#B3261E">Entrega anulada</span></div></div>
+<p style="font-size:12px;margin:10px 0 0"><b>Motivo:</b> Entrega duplicada por error.</p>
+<div class="cv">firma aquí</div>
+<div class="acts"><b>Firmar después</b><b class="p">Autorizar con mi firma</b></div></div>
+</div></section>
+
+<section class="paso"><h2><span class="num">4</span>Cómo queda en el historial</h2>
+<p>Mientras está pendiente no cambia nada. Al aprobar se aplica solo (stock y movimientos). Las anuladas quedan tachadas con su motivo.</p>
+<div class="desk" style="max-width:1000px"><table><thead><tr><th>Fecha</th><th>Trabajador</th><th>Productos</th><th>Firma / confirmación</th><th></th></tr></thead><tbody>
+<tr><td>04/12/2026</td><td>Miguel M.</td><td>2 gal — Jabón líquido, 1 paq — Bolsas negras</td><td class="okt">👆 Confirmada con huella</td><td><span class="pend">⏳ Cambio pendiente · enlace</span></td></tr>
+<tr><td>03/12/2026</td><td>Carmenza S.</td><td>3 und — Trapero</td><td><span style="display:inline-block;width:70px;height:24px;border:1px solid #E1E7F0;border-radius:4px;font-family:cursive;font-size:12px;text-align:center">C. Sánchez</span></td><td><span class="pend">✍ Firmar cambio</span></td></tr>
+<tr><td>04/12/2026</td><td>Miguel M.</td><td>1 gal — Jabón líquido, 1 paq — Bolsas negras<br><small style="color:#6D7388">Modificada: antes 2 gal Jabón líquido · Motivo: se registró 2 pero se entregó 1</small></td><td class="okt">👆 Cambio aprobado con huella</td><td class="lock">🔒 Firmada</td></tr>
+<tr class="tach"><td>03/12/2026</td><td>Carmenza S.</td><td>3 und — Trapero</td><td class="nt"><span class="anul">ANULADA</span><br><small style="color:#6D7388">05/12/2026 · Entrega duplicada por error · firmó Carmenza S.</small></td><td class="nt lock">🔒</td></tr>
+<tr><td>02/12/2026</td><td>Omar M.</td><td>1 und — Escoba</td><td style="color:#B3261E;font-weight:600;font-size:12px">✕ Cambio rechazado por el trabajador</td><td class="lock">🔒 Firmada</td></tr>
+</tbody></table></div></section>
+</body></html>
