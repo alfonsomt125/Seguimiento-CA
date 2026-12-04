@@ -7,7 +7,7 @@ Dueño: Alfonso Monserrat. Idioma de trabajo: español.
 ## Cuidado con los datos
 - La URL y la llave de Supabase están dentro de `index.html` (bloque `supabase`, ~línea 4550). Abrir el archivo guarda en la base REAL.
 - Para pruebas: usar un proyecto Supabase aparte (misma tabla `app_storage`) o probar solo con `tools/smoke.js`, que bloquea la red.
-- `index.html` pesa ~2,4 MB (tiene imágenes en base64). No hacer grep/cat del archivo completo; usar `grep -n ... | cut -c1-200` y `sed -n 'a,bp'`.
+- `index.html` pesa ~1,9 MB (tiene imágenes en base64; la foto de fondo está una sola vez en `--foto-fondo`). No hacer grep/cat del archivo completo; usar `grep -n ... | cut -c1-200` y `sed -n 'a,bp'`.
 
 ## Flujo de trabajo
 1. Editar con cambios parciales (no reescribir el archivo).
