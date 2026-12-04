@@ -1,0 +1,151 @@
+// Función "huella" (Supabase Edge Function): registro del celular y confirmación de entregas
+// con huella/rostro (WebAuthn / passkeys). Es la ÚNICA que puede leer y escribir la tabla
+// privada huella_privado (llaves públicas, retos y confirmaciones verificadas).
+// Al crearla en Supabase: desactivar "Verify JWT" (la página del celular no tiene sesión).
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import {
+  generateRegistrationOptions, verifyRegistrationResponse,
+  generateAuthenticationOptions, verifyAuthenticationResponse,
+} from 'npm:@simplewebauthn/server@13';
+
+const RP_ID = 'alfonsomt125.github.io';
+const ORIGIN = 'https://alfonsomt125.github.io';
+const RP_NAME = 'Servicios Generales CAB';
+const VENCE_REGISTRO = 24 * 3600 * 1000, VENCE_RETO = 10 * 60 * 1000;
+const PRIV = 'huella_privado', PUB = 'app_storage';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const db = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'));
+
+async function leer(k) {
+  const { data, error } = await db.from(PRIV).select('value').eq('key', k).maybeSingle();
+  if (error) throw error;
+  return data ? data.value : null;
+}
+async function guardar(k, v) {
+  const { error } = await db.from(PRIV).upsert({ key: k, value: v, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  if (error) throw error;
+}
+async function borrar(k) { await db.from(PRIV).delete().eq('key', k); }
+function tokenNuevo() {
+  const a = new Uint8Array(18); crypto.getRandomValues(a);
+  return btoa(String.fromCharCode(...a)).replace(/[+/=]/g, '').slice(0, 24);
+}
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const limpio = (s) => String(s || '').replace(/[^A-Za-z0-9]/g, '');
+class Fallo extends Error { constructor(m, s = 400) { super(m); this.status = s; } }
+
+async function confirmaPublica(t) {
+  const { data, error } = await db.from(PUB).select('value').eq('key', 'confirma_' + t).maybeSingle();
+  if (error) throw error;
+  return data ? JSON.parse(data.value) : null;
+}
+
+const acciones = {
+  // Desde la app (usuario con sesión): crea el enlace de registro de un trabajador
+  async 'reg-crear'(b, req) {
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const { data } = await db.auth.getUser(jwt);
+    if (!data || !data.user) throw new Fallo('Inicia sesión en la app para registrar celulares.', 401);
+    if (!b.trabajadorId || !b.nombre) throw new Fallo('Falta el trabajador.');
+    const t = tokenNuevo();
+    await guardar('reg_' + t, { trabajadorId: String(b.trabajadorId), nombre: String(b.nombre).slice(0, 80), vence: Date.now() + VENCE_REGISTRO });
+    return { t };
+  },
+  // Celular: opciones para crear la llave
+  async 'reg-opciones'(b) {
+    const k = 'reg_' + limpio(b.t), r = await leer(k);
+    if (!r || r.vence < Date.now()) throw new Fallo('El enlace de registro no es válido o ya venció. Pide uno nuevo.', 404);
+    const opts = await generateRegistrationOptions({
+      rpName: RP_NAME, rpID: RP_ID, userName: r.nombre, userDisplayName: r.nombre,
+      userID: new TextEncoder().encode(r.trabajadorId), attestationType: 'none',
+      authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+    });
+    r.reto = opts.challenge; await guardar(k, r);
+    return { nombre: r.nombre, opts };
+  },
+  // Celular: guarda la llave pública del trabajador
+  async 'reg-verificar'(b) {
+    const k = 'reg_' + limpio(b.t), r = await leer(k);
+    if (!r || r.vence < Date.now() || !r.reto) throw new Fallo('El enlace de registro no es válido o ya venció. Pide uno nuevo.', 404);
+    const v = await verifyRegistrationResponse({ response: b.resp, expectedChallenge: r.reto, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true });
+    if (!v.verified) throw new Fallo('No se pudo verificar la huella.');
+    const c = v.registrationInfo.credential;
+    const pk = (await leer('pk_' + r.trabajadorId)) || { nombre: r.nombre, creds: [] };
+    pk.creds = pk.creds.filter((x) => x.id !== c.id).concat([{ id: c.id, publicKey: b64(c.publicKey), counter: c.counter, transports: c.transports || [], creada: new Date().toISOString() }]).slice(-3);
+    pk.nombre = r.nombre;
+    await guardar('pk_' + r.trabajadorId, pk);
+    await borrar(k);
+    return { ok: true, nombre: r.nombre };
+  },
+  // Celular: ¿esta entrega se puede confirmar con huella? Devuelve el reto
+  async 'conf-opciones'(b) {
+    const t = limpio(b.t), rec = await confirmaPublica(t);
+    if (!rec) throw new Fallo('Enlace no encontrado.', 404);
+    if (!rec.trabajadorId) return { sinRegistro: true };
+    const pk = await leer('pk_' + rec.trabajadorId);
+    if (!pk || !pk.creds.length) return { sinRegistro: true };
+    const opts = await generateAuthenticationOptions({ rpID: RP_ID, userVerification: 'required', allowCredentials: pk.creds.map((c) => ({ id: c.id, transports: c.transports })) });
+    await guardar('reto_' + t, { reto: opts.challenge, trabajadorId: rec.trabajadorId, vence: Date.now() + VENCE_RETO });
+    return { opts };
+  },
+  // Celular: verifica la huella y marca la entrega como confirmada
+  async 'conf-verificar'(b) {
+    const t = limpio(b.t), ch = await leer('reto_' + t);
+    if (!ch || ch.vence < Date.now()) throw new Fallo('La verificación tardó demasiado. Intenta de nuevo.');
+    const pk = await leer('pk_' + ch.trabajadorId), cred = pk && pk.creds.find((c) => c.id === (b.resp && b.resp.id));
+    if (!cred) throw new Fallo('Este celular no está registrado para esta persona.', 403);
+    const v = await verifyAuthenticationResponse({
+      response: b.resp, expectedChallenge: ch.reto, expectedOrigin: ORIGIN, expectedRPID: RP_ID, requireUserVerification: true,
+      credential: { id: cred.id, publicKey: deB64(cred.publicKey), counter: cred.counter, transports: cred.transports },
+    });
+    if (!v.verified) throw new Fallo('No se pudo verificar la huella.', 403);
+    cred.counter = v.authenticationInfo.newCounter; await guardar('pk_' + ch.trabajadorId, pk);
+    const fecha = new Date().toISOString(), dispositivo = String(b.dispositivo || '').slice(0, 160);
+    await guardar('conf_' + t, { trabajadorId: ch.trabajadorId, fecha, dispositivo });
+    await borrar('reto_' + t);
+    const rec = await confirmaPublica(t);
+    if (rec) {
+      Object.assign(rec, { estado: 'confirmada', confirmadaEn: fecha, metodo: 'huella', dispositivo });
+      await db.from(PUB).upsert({ key: 'confirma_' + t, value: JSON.stringify(rec), updated_at: fecha }, { onConflict: 'key' });
+    }
+    return { ok: true, nombre: rec ? rec.nombre : '', fecha };
+  },
+  // App: confirmaciones con huella verificadas por esta función
+  async 'estado'(b) {
+    const ts = (Array.isArray(b.tokens) ? b.tokens : []).map(limpio).filter(Boolean).slice(0, 500);
+    if (!ts.length) return { confirmadas: [] };
+    const { data, error } = await db.from(PRIV).select('key,value').in('key', ts.map((t) => 'conf_' + t));
+    if (error) throw error;
+    return { confirmadas: (data || []).map((r) => ({ t: r.key.slice(5), trabajadorId: r.value.trabajadorId, fecha: r.value.fecha, dispositivo: r.value.dispositivo })) };
+  },
+  // App: trabajadores con celular registrado
+  async 'registrados'() {
+    const { data, error } = await db.from(PRIV).select('key').like('key', 'pk_%');
+    if (error) throw error;
+    return { ids: (data || []).map((r) => r.key.slice(3)) };
+  },
+};
+
+async function handler(req) {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  let status = 200, out;
+  try {
+    const b = await req.json();
+    const fn = acciones[b && b.accion];
+    if (!fn) throw new Fallo('Acción no válida.');
+    out = await fn(b, req);
+  } catch (e) {
+    status = e.status || 500;
+    out = { error: e.status ? e.message : 'Error del servidor. Intenta de nuevo.' };
+    if (!e.status) console.error(e);
+  }
+  return new Response(JSON.stringify(out), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+}
+
+Deno.serve(handler);

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Registrar mi celular · Servicios Generales</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Poppins',sans-serif;background:#F6F8FC;color:#011632;min-height:100vh;}
+  .top{background:#011632;color:#fff;padding:16px 18px;}
+  .top small{display:block;font-size:10px;letter-spacing:.12em;color:#F29622;text-transform:uppercase;}
+  .top b{font-size:16px;font-weight:500;}
+  .box{max-width:460px;margin:16px auto;padding:0 14px;}
+  .card{background:#fff;border:1px solid #E1E7F0;border-radius:14px;padding:16px;margin-bottom:12px;}
+  h2{font-size:15px;margin:0 0 4px;font-weight:600;}
+  p{font-size:13px;color:#5D6B82;margin:0 0 10px;line-height:1.5;}
+  ul{margin:0;padding:0;list-style:none;}
+  li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:8px 0;border-bottom:1px solid #F0F3F8;}
+  li:last-child{border:0;}li b{white-space:nowrap;color:#03459B;}
+  label{font-size:12px;color:#5D6B82;display:block;margin:12px 0 6px;}
+  input{width:100%;font:inherit;font-size:24px;letter-spacing:.4em;text-align:center;padding:12px;border:1.5px solid #CBD5E4;border-radius:12px;color:#011632;}
+  input:focus{outline:none;border-color:#F29622;}
+  button{width:100%;margin-top:14px;padding:14px;font:inherit;font-size:15px;font-weight:500;border:0;border-radius:12px;background:#03459B;color:#fff;cursor:pointer;}
+  button:disabled{opacity:.5;}
+  .err{color:#B3261E;font-size:13px;margin-top:10px;min-height:18px;}
+  .ok{text-align:center;}.ok .tick{font-size:44px;color:#1F7A5C;line-height:1;}
+  .fp{width:74px;height:74px;margin:4px auto 2px;border-radius:50%;background:#E8F0FB;display:grid;place-items:center;font-size:38px;}
+</style>
+</head>
+<body>
+<div class="top"><small>Colegio Americano de Barranquilla · Servicios Generales</small><b>Registrar mi celular</b></div>
+<div class="box" id="app"><div class="card"><p>Cargando…</p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@13/dist/bundle/index.umd.min.js"></script>
+<script>
+const SB = window.supabase.createClient('https://xkusyxjqbxgggqiwrlsz.supabase.co','sb_publishable_cpq8OautpunzQp0VdMZTKw_ahhj4w6S');
+const token = (new URLSearchParams(location.search).get('r')||'').replace(/[^A-Za-z0-9]/g,'');
+const app = document.getElementById('app');
+const esc = s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function msg(t){ app.innerHTML = '<div class="card"><h2>'+t[0]+'</h2><p>'+t[1]+'</p></div>'; }
+async function huella(body){
+  const { data, error } = await SB.functions.invoke('huella', { body });
+  if(error){ let m = 'Sin conexión. Revisa tu internet e intenta de nuevo.'; try{ m = (await error.context.json()).error || m; }catch(_){} throw new Error(m); }
+  return data;
+}
+(async function(){
+  if(token.length<12){ msg(['Enlace no válido','Pide un nuevo enlace a Servicios Generales.']); return; }
+  if(!window.PublicKeyCredential || !SimpleWebAuthnBrowser.browserSupportsWebAuthn()){ msg(['Celular no compatible','Este navegador no permite usar la huella. Abre el enlace en Chrome (Android) o Safari (iPhone).']); return; }
+  let r;
+  try{ r = await huella({accion:'reg-opciones', t: token}); }catch(e){ msg(['No se pudo abrir el registro', esc(e.message)]); return; }
+  app.innerHTML = '<div class="card"><h2>Hola, '+esc(r.nombre)+'</h2><p>Vas a registrar este celular para confirmar con tu huella o tu rostro lo que recibes de Servicios Generales.</p><p>Hazlo solo en <b>tu propio celular</b>.</p></div>'
+   +'<div class="card" style="text-align:center;"><div class="fp">👆</div><button id="ok">Registrar mi huella</button><div class="err" id="err"></div></div>';
+  const btn = document.getElementById('ok'), err = document.getElementById('err');
+  btn.addEventListener('click', async ()=>{
+    btn.disabled = true; err.textContent = '';
+    try{
+      const resp = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: r.opts });
+      const v = await huella({accion:'reg-verificar', t: token, resp});
+      app.innerHTML = '<div class="card ok"><div class="tick">✓</div><h2>Celular registrado</h2><p>'+esc(v.nombre)+', desde ahora confirmarás tus entregas con tu huella. Ya puedes cerrar esta página.</p></div>';
+    }catch(e){
+      err.textContent = e.name==='NotAllowedError' ? 'Se canceló la huella. Toca el botón para intentarlo de nuevo.' : (e.message || 'No se pudo registrar. Intenta de nuevo.');
+      btn.disabled = false;
+      if(/venció|no es válido/.test(e.message||'')) btn.style.display = 'none';
+      else try{ r = await huella({accion:'reg-opciones', t: token}); }catch(_){}
+    }
+  });
+})();
+</script>
+</body>
+</html>

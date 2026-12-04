@@ -33,3 +33,9 @@ Los modales deben ir al nivel superior del HTML (antes del comentario `<!-- Moda
 
 ## Logística / horas extra
 Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidación solo para personal con turnos rotativos (Miguel M., Milton A., Manuel H., Bryan Pérez, Omar M., Wilson J.); Carmenza S. y Miguel J. quedan fuera. Turno 06:00–14:00 = 7,5 h netas. El H2 de enero (antes 8,5 h) se corrige a 7,5 h con una migración única (`logData.fixH2Enero`).
+
+## Confirmación con huella (WebAuthn)
+- Función de Supabase `supabase/functions/huella/index.ts` (se pega en el panel, con "Verify JWT" desactivado) y tabla privada `huella_privado` (`supabase/huella.sql`, RLS sin políticas: solo la función la usa).
+- Acciones: `reg-crear` (requiere sesión de la app), `reg-opciones`/`reg-verificar` (`registro.html?r=`), `conf-opciones`/`conf-verificar` (`confirmar.html?t=`), `estado`, `registrados`.
+- La app solo acepta una confirmación con huella si `estado` la devuelve con el mismo `trabajadorId` de la entrega. El PIN sigue como respaldo.
+- Prueba de punta a punta sin red: Playwright con autenticador virtual (CDP `WebAuthn.addVirtualAuthenticator`), sirviendo las páginas bajo `https://alfonsomt125.github.io` con `route.fulfill`.

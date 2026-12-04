@@ -25,6 +25,8 @@
   button{width:100%;margin-top:14px;padding:14px;font:inherit;font-size:15px;font-weight:500;border:0;border-radius:12px;background:#03459B;color:#fff;cursor:pointer;}
   button:disabled{opacity:.5;}
   .err{color:#B3261E;font-size:13px;margin-top:10px;min-height:18px;}
+  .fp{width:74px;height:74px;margin:4px auto 2px;border-radius:50%;background:#E8F0FB;display:grid;place-items:center;font-size:38px;}
+  .lnk{display:block;text-align:center;margin-top:12px;font-size:13px;color:#03459B;text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;width:auto;margin-left:auto;margin-right:auto;}
   .ok{text-align:center;}.ok .tick{font-size:44px;color:#1F7A5C;line-height:1;}
 </style>
 </head>
@@ -33,15 +35,21 @@
 <div class="box" id="app"><div class="card"><p>Cargando…</p></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@13/dist/bundle/index.umd.min.js"></script>
 <script>
 const SB = window.supabase.createClient('https://xkusyxjqbxgggqiwrlsz.supabase.co','sb_publishable_cpq8OautpunzQp0VdMZTKw_ahhj4w6S');
 const token = (new URLSearchParams(location.search).get('t')||'').replace(/[^A-Za-z0-9]/g,'');
 const KEY = 'confirma_'+token, app = document.getElementById('app');
 const esc = s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function huella(body){
+  const { data, error } = await SB.functions.invoke('huella', { body });
+  if(error){ let m = 'Sin conexión. Revisa tu internet e intenta de nuevo.'; try{ m = (await error.context.json()).error || m; }catch(_){} throw new Error(m); }
+  return data;
+}
 async function sha(txt){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
 function msg(t){ app.innerHTML = '<div class="card"><h2>'+t[0]+'</h2><p>'+t[1]+'</p></div>'; }
 function hecho(r){
-  app.innerHTML = '<div class="card ok"><div class="tick">✓</div><h2>Recibido confirmado</h2><p>'+esc(r.nombre)+', quedó registrado el '+new Date(r.confirmadaEn).toLocaleString('es-CO',{dateStyle:'long',timeStyle:'short'})+'. Ya puedes cerrar esta página.</p></div>';
+  app.innerHTML = '<div class="card ok"><div class="tick">✓</div><h2>Recibido confirmado</h2><p>'+esc(r.nombre)+', quedó registrado el '+new Date(r.confirmadaEn).toLocaleString('es-CO',{dateStyle:'long',timeStyle:'short'})+(r.metodo==='huella'?', con tu huella':'')+'. Ya puedes cerrar esta página.</p></div>';
 }
 (async function(){
   if(token.length<12){ msg(['Enlace no válido','Pide un nuevo enlace a Servicios Generales.']); return; }
@@ -54,7 +62,27 @@ function hecho(r){
   }catch(e){ msg(['Sin conexión','Revisa tu internet e intenta de nuevo.']); return; }
   if(r.estado==='confirmada'){ hecho(r); return; }
   app.innerHTML = '<div class="card"><h2>Hola, '+esc(r.nombre)+'</h2><p>Recibiste esto el '+esc(r.fecha)+':</p><ul>'+r.items.map(i=>'<li><span>'+esc(i.n)+'</span><b>'+esc(i.c)+' '+esc(i.u||'')+'</b></li>').join('')+'</ul></div>'
-   +'<div class="card"><h2>Confirma con tu PIN</h2><p>Escribe tu PIN personal para confirmar que recibiste lo anterior.</p><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••"><div class="err" id="err"></div><button id="ok">Confirmo que lo recibí</button></div>';
+   +'<div class="card" id="cardHuella" style="display:none;text-align:center;"><div class="fp">👆</div><button id="okHuella">Confirmar con mi huella</button><div class="err" id="errHuella"></div>'+(r.pinHash?'<button class="lnk" id="usarPin" type="button">Usar mi PIN</button>':'')+'</div>'
+   +'<div class="card" id="cardPin"><h2>Confirma con tu PIN</h2><p>Escribe tu PIN personal para confirmar que recibiste lo anterior.</p><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••"><div class="err" id="err"></div><button id="ok">Confirmo que lo recibí</button></div>';
+  let opc = null;
+  if(window.PublicKeyCredential && window.SimpleWebAuthnBrowser){ try{ const o = await huella({accion:'conf-opciones', t: token}); if(o && o.opts) opc = o.opts; }catch(_){} }
+  if(opc){
+    document.getElementById('cardHuella').style.display = ''; document.getElementById('cardPin').style.display = 'none';
+    const up = document.getElementById('usarPin'); if(up) up.onclick = ()=>{ document.getElementById('cardPin').style.display = ''; up.style.display = 'none'; };
+    const bh = document.getElementById('okHuella'), eh = document.getElementById('errHuella');
+    bh.addEventListener('click', async ()=>{
+      bh.disabled = true; eh.textContent = '';
+      try{
+        const resp = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: opc });
+        const v = await huella({accion:'conf-verificar', t: token, resp, dispositivo: navigator.userAgent});
+        hecho(Object.assign(r, {confirmadaEn: v.fecha, metodo:'huella'}));
+      }catch(e){
+        eh.textContent = e.name==='NotAllowedError' ? 'Se canceló la huella. Toca el botón para intentarlo de nuevo.' : (e.message || 'No se pudo confirmar. Intenta de nuevo.');
+        bh.disabled = false;
+        try{ const o = await huella({accion:'conf-opciones', t: token}); if(o && o.opts) opc = o.opts; }catch(_){}
+      }
+    });
+  } else if(!r.pinHash){ msg(['Sin método de confirmación','Pide a Servicios Generales que registre tu celular.']); return; }
   const btn = document.getElementById('ok'), err = document.getElementById('err');
   btn.addEventListener('click', async ()=>{
     const pin = document.getElementById('pin').value.trim();
