@@ -31,6 +31,8 @@ Los modales deben ir al nivel superior del HTML (antes del comentario `<!-- Moda
 - Movimientos: columna "Saldo después" (`saldosMovimientos`, reconstruido hacia atrás desde el stock actual), filtros fecha/grupo.
 - Cuadre de inventario (`cuadreInv`: conteos, nuevos, historial): ajusta stock a lo contado, crea movimientos "Ajuste de inventario (cuadre físico …)" con `cuadreId`, reporte con PDF, correcciones posteriores, eliminar reporte revierte movimientos.
 
+- Pestaña "👥 Personal" (`data-invview="personal"`, `renderPersonal`): lista con KPIs, filtros y verificación (huella/rostro/PIN). La ventana `trabModalBg` (`abrirPersona(id)`, `pintarVerifTrab`) crea/edita: nombre, `cedula`, `celular`, cargo, área, `grupo` ('man'/'adm', `trabEsMantFn`), `inactivo` (oculta de Salida de Insumos), y desde ahí registra huella, rostro, PIN o elimina.
+
 ## Logística / horas extra
 Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidación solo para personal con turnos rotativos (Miguel M., Milton A., Manuel H., Bryan Pérez, Omar M., Wilson J.); Carmenza S. y Miguel J. quedan fuera. Turno 06:00–14:00 = 7,5 h netas. El H2 de enero (antes 8,5 h) se corrige a 7,5 h con una migración única (`logData.fixH2Enero`).
 
