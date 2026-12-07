@@ -5538,7 +5538,37 @@ document.getElementById('lightboxBg').addEventListener('click',(e)=>{ if(e.targe
 /* ============================================================
    RENDER: RESUMEN
    ============================================================ */
-let resTab = 'act', resPlanSem = null, resSem = 0, resDrill = null;
+let resTab = 'act', resPlanSem = null, resSem = 0, resDrill = null, proyArea = null;
+/* Próximo semestre a programar: si hoy es 1.er semestre → 2.º del mismo año; si es 2.º → 1.er del siguiente. */
+function proySem(){ const d = new Date(), y = d.getFullYear(), s1 = d.getMonth()>=6; const ny = s1 ? y+1 : y, sem = s1 ? 0 : 1; return {ny:String(ny), sem, etq: ny+'-'+(sem+1), m0: sem*6, nom:(sem?'2.º':'1.er')+' semestre '+ny}; }
+/* Proyección: preventivas del plan (del año o, si no existe, el patrón del año anterior), pendientes abiertos,
+   correctivos/proyectos promedio de esos meses en años anteriores y cumplimiento del mismo semestre del año anterior. */
+function proyCalc(){
+  const P = proySem(), MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'].slice(P.m0, P.m0+6);
+  const planPropio = !!planAnual[P.ny], prevY = String(+P.ny-1), base = planAnual[P.ny] || planAnual[prevY] || null;
+  const i0 = P.sem*24, prev = new Array(6).fill(0), grupos = [];
+  const ref = planAnual[prevY], lim = prevY===String(new Date().getFullYear()) ? Math.min(i0+23, paHoyIdx()) : i0+23;
+  (base||[]).forEach((g,gi)=>{
+    let n = 0; const pm = new Array(6).fill(0);
+    g.a.forEach(a=>{ for(let i=i0;i<i0+24;i++) if((a.p||'')[i]==='1'){ n++; pm[(i-i0)>>2]++; prev[(i-i0)>>2]++; } });
+    let rp = 0, rh = 0; const gr = ref && (ref.find(x=>x.id===g.id) || ref.find(x=>x.n===g.n));
+    if(gr && lim>=i0) gr.a.forEach(a=>{ for(let i=i0;i<=lim;i++) if((a.p||'')[i]==='1'){ rp++; if((a.h||'')[i]==='1') rh++; } });
+    if(n) grupos.push({n:g.n, prog:n, pm, cump: rp ? rh/rp : null});
+  });
+  const totPrev = prev.reduce((a,b)=>a+b,0);
+  let rP = 0, rH = 0; grupos.forEach(g=>{ const gr = ref && ref.find(x=>x.n===g.n); if(gr && lim>=i0) gr.a.forEach(a=>{ for(let i=i0;i<=lim;i++) if((a.p||'')[i]==='1'){ rP++; if((a.h||'')[i]==='1') rH++; } }); });
+  const cumpRef = rP ? rH/rP : null;
+  const pend = activities.filter(a=>getOrdenEstado(a)==='Abierta'), porArea = {};
+  pend.forEach(a=>{ const k = a.area||'Sin área'; (porArea[k] = porArea[k]||[]).push(a); });
+  // correctivos y proyectos: promedio por mes de los años anteriores con datos en ese semestre
+  const porAno = {};
+  activities.forEach(a=>{ const d = a.fechaInicio || a.fechaFin; if(!d) return; const y = d.slice(0,4), m = +d.slice(5,7)-1; if(y>=P.ny || m<P.m0 || m>=P.m0+6) return;
+    const o = porAno[y] = porAno[y] || {n:new Array(6).fill(0), pres:0}; o.n[m-P.m0]++; o.pres += Number(a.presupEjec||a.presupEst||0); });
+  const anos = Object.keys(porAno).sort();
+  const corr = new Array(6).fill(0).map((_,i)=>anos.length ? Math.round(anos.reduce((t,y)=>t+porAno[y].n[i],0)/anos.length) : 0);
+  const yPres = anos.filter(y=>porAno[y].pres>0).pop();
+  return {P, MES, planPropio, prevY, hayBase:!!base, prev, totPrev, grupos, cumpRef, pend, porArea, corr, totCorr: corr.reduce((a,b)=>a+b,0), anos, yPres, pres: yPres ? porAno[yPres].pres : 0};
+}
 let resLay = {}, resLayCargado = false, resEdit = false;
 const RES_CARDS = [['ACTIVIDADES POR ESTADO','est','Por estado'],['CUMPLIDAS','pmes','Cumplidas por mes'],['PROMEDIO POR SEMESTRE','sem','Promedio por semestre'],['INDICADOR TRIMESTRAL','ptri','Indicador trimestral'],['ACTIVIDADES POR MES','mes','Actividades por mes'],['ÁREAS CON MÁS','area','Áreas con más actividades'],['REPROGRAMADAS','causa','Reprogramadas por causa'],['POR ÁREA','parea','Por área']];
 function resGuardarLay(){ try{ storageAPI.set('res_layout', JSON.stringify(resLay)); }catch(e){} }
@@ -5614,7 +5644,7 @@ function renderResumen(){
     const tit = d.t==='causa' ? 'Reprogramadas · '+d.v : d.t==='estado' ? d.v : d.t==='mes' ? ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][d.v]+' '+mY : d.v;
     drillHTML = `<div class="rd-c w rd-hl" id="rdDrill"><h3>${esc(tit).toUpperCase()} · ${lst.length} ACTIVIDADES <button type="button" class="rd-x" id="rdDrillX" aria-label="Cerrar">✕</button></h3>${lst.map(a=>`<div class="rd-ar" data-ract="${a.id}"><div class="rd-art"><b>${esc(a.proyecto)}</b><small>${[esc(a.area||''), a.estado, a.fechaInicio?fmtDate(a.fechaInicio)+(a.fechaFin?' → '+fmtDate(a.fechaFin):''):(a.fechaFin?'Fin '+fmtDate(a.fechaFin):'')].filter(Boolean).join(' · ')}</small></div><span class="rd-arp">${Number(a.avance)||0}%</span><i>›</i></div>`).join('')||'<p class="empty">Sin actividades.</p>'}<p class="hint" style="margin:8px 0 0;">Toca una actividad para ver su detalle.</p></div>`;
   }
-  const sw0 = `<div class="he-switch" id="resSwitch">${[['act','Actividades'],['plan','Plan anual']].map(x=>`<button data-rt="${x[0]}"${x[0]===resTab?' class="active"':''}>${x[1]}</button>`).join('')}</div>`;
+  const sw0 = `<div class="he-switch" id="resSwitch">${[['act','Actividades'],['plan','Plan anual'],['proy','Proyección '+proySem().etq]].map(x=>`<button data-rt="${x[0]}"${x[0]===resTab?' class="active"':''}>${x[1]}</button>`).join('')}</div>`;
   const sw = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' + sw0 + (false ? `<div class="he-switch" id="resSemSw">${[[0,'Todo el año'],[1,'1.er semestre'],[2,'2.º semestre']].map(x=>`<button data-rsem="${x[0]}"${x[0]===resSem?' class="active"':''}>${x[1]}</button>`).join('')}</div>` : '') + '</div>';
   const side = (k,big,bl,extra)=>`<div class="rd-side"><div class="ps-kick">${k}</div><div class="ps-big" style="margin-top:14px;">${big}</div><div class="ps-bl">${bl}</div>${extra}</div>`;
   let body = '';
@@ -5627,6 +5657,37 @@ function renderResumen(){
       ${drillHTML}
       <div class="rd-c w"><h3>ÁREAS CON MÁS ACTIVIDADES</h3>${areasAll.length?areaRows(areasShow):'<p class="empty">Sin datos aún.</p>'}${areasAll.length>6?`<button class="rd-more" id="rdMore">${window._rdAreasAbiertas?'Ver menos':'Ver las '+areasAll.length+' áreas'}</button>`:''}</div>
       ${causaCard}
+    </div></div>`;
+  } else if(resTab==='proy'){
+    const X = proyCalc(), P = X.P, pc = v=>v===null?'—':Math.round(v*100)+'%', col = v=>v===null?'var(--gray)':v>=0.85?'#1F7A5C':v>=0.6?'#F29622':'#B3261E';
+    const carga = X.prev.map((v,i)=>v + (i===0?X.pend.length:0) + X.corr[i]), total = X.totPrev + X.pend.length + X.totCorr, mx = Math.max(1,...carga);
+    const cols = `<div class="rd-col" style="height:150px;">${carga.map((t,i)=>`<div title="${X.MES[i]}: ${X.prev[i]} preventivas${i===0&&X.pend.length?', '+X.pend.length+' pendientes':''}, ~${X.corr[i]} correctivos/proyectos"><em>${t||''}</em><span style="display:flex;flex-direction:column;width:100%;height:${t/mx*80}%;border-radius:4px 4px 0 0;overflow:hidden;min-height:2px;"><span style="flex:${X.corr[i]};background:#9DB8E0;"></span><span style="flex:${i===0?X.pend.length:0};background:#F29622;"></span><span style="flex:${X.prev[i]};background:#03459B;"></span></span>${X.MES[i]}</div>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--gray);margin-top:8px;">${[['#03459B','Preventivas del plan'],['#F29622','Pendientes que pasan'],['#9DB8E0','Correctivos y proyectos (promedio de años anteriores)']].map(x=>`<span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${x[0]};margin-right:5px;"></i>${x[1]}</span>`).join('')}</div>`;
+    const gRows = X.grupos.slice().sort((a,b)=>b.prog-a.prog).map(g=>`<div class="rd-row" style="grid-template-columns:minmax(90px,1fr) 34px 1fr 44px;"><span class="n" title="${esc(g.n)}">${esc(g.n)}</span><b>${g.prog}</b><div class="rd-trk"><i style="width:${(g.cump||0)*100}%;background:${col(g.cump)};"></i></div><b style="color:${col(g.cump)};">${pc(g.cump)}</b></div>`).join('');
+    const areas = Object.keys(X.porArea).sort((a,b)=>X.porArea[b].length-X.porArea[a].length), mxA = Math.max(1,...areas.map(a=>X.porArea[a].length));
+    const pRows = areas.map(a=>`<div class="rd-row rd-pick${proyArea===a?' sel':''}" data-proyarea="${esc(a)}"><span class="n" title="${esc(a)}">${esc(a)}</span><div class="rd-trk"><i style="width:${X.porArea[a].length/mxA*100}%;background:#F29622;"></i></div><b>${X.porArea[a].length}</b></div>`).join('');
+    const pLista = proyArea && X.porArea[proyArea] ? `<div style="border-top:1px solid #e3e8f2;margin-top:8px;padding-top:6px;">${X.porArea[proyArea].map(a=>`<div class="rd-row rd-pick" data-ract="${a.id}" style="grid-template-columns:1fr auto;"><span class="n" title="${esc(a.proyecto)}">${esc(a.proyecto)}</span><small style="color:var(--gray);">${esc(a.estado||'')}${a.fechaFin?' · '+fmtDate(a.fechaFin):''}</small></div>`).join('')}</div>` : '';
+    // avisos para programar
+    const av = [];
+    const iMax = X.prev.indexOf(Math.max(...X.prev));
+    if(X.totPrev && X.prev[iMax] > X.totPrev*0.3){
+      const top = X.grupos.slice().sort((a,b)=>b.pm[iMax]-a.pm[iMax]).filter(g=>g.pm[iMax]).slice(0,2);
+      const suaves = X.prev.map((v,i)=>[v,i]).filter(x=>x[1]!==iMax).sort((a,b)=>a[0]-b[0]).slice(0,2).sort((a,b)=>a[1]-b[1]);
+      av.push(['#FFF4E5','alerta',`<b>${X.MES[iMax]} concentra ${X.prev[iMax]} de ${X.totPrev} preventivas (${Math.round(X.prev[iMax]/X.totPrev*100)} %)</b>${iMax===0&&X.pend.length?' junto con los '+X.pend.length+' pendientes':''}. Conviene mover parte de ${top.map(g=>esc(g.n)+' ('+g.pm[iMax]+')').join(' y ')} a ${suaves.map(x=>X.MES[x[1]].toLowerCase()+' ('+x[0]+')').join(' y ')}.`]);
+    }
+    const bajos = X.grupos.filter(g=>g.cump!==null && g.cump<0.6).sort((a,b)=>a.cump-b.cump);
+    if(bajos.length) av.push(['#FDEDEB','alerta',`<b>${bajos.map(g=>esc(g.n)+' ('+pc(g.cump)+')').join(', ')}</b> ${bajos.length>1?'fueron los grupos':'fue el grupo'} con menor cumplimiento en el ${P.sem?'2.º':'1.er'} semestre ${X.prevY}: revisar frecuencia o asignar responsable fijo.`]);
+    if(!X.planPropio) av.push(['#EEF3FB','buscar', X.hayBase ? `<b>Aún no existe el plan ${P.ny}.</b> La proyección usa las semanas del plan ${X.prevY}. Puedes crearlo copiando el de ${X.prevY} (mismas actividades y semanas, sin ejecutar) y luego ajustarlo en Plan anual.<br><button type="button" class="primary" id="proyCrearPlan" style="margin-top:8px;">Crear plan ${P.ny} desde ${X.prevY}</button>` : `<b>No hay plan anual para basar la proyección.</b> Créalo en Plan anual.`]);
+    if(!av.length) av.push(['#E3F4EC','ok','<b>Sin alertas.</b> La carga del semestre está repartida y el cumplimiento de referencia es bueno.']);
+    const fmtM = v=>'$'+(v>=1e6 ? Math.round(v/1e6).toLocaleString('es-CO')+' M' : Math.round(v).toLocaleString('es-CO'));
+    body = `<div class="rd">${side('Próximo semestre', total, 'actividades esperadas · '+P.nom, `<div class="ps-bs" style="margin-top:12px;"><b>${X.totPrev}</b> preventivas del plan · <b>${X.pend.length}</b> pendientes · <b>~${X.totCorr}</b> correctivos y proyectos</div>
+      <div class="rd-ord"><button type="button"><b>${pc(X.cumpRef)}</b><span>Cumplimiento preventivo ${X.prevY}-${P.sem+1}</span></button><button type="button"><b>${X.cumpRef===null?'—':'~'+Math.round(X.totPrev*X.cumpRef)}</b><span>Preventivas que se harían a ese ritmo</span></button></div>
+      <div class="rd-ord" style="margin-top:8px;"><button type="button" class="v"><b>${X.pend.length}</b><span>Pendientes que pasan</span></button><button type="button"><b>${X.pres?fmtM(X.pres):'—'}</b><span>${X.yPres?'Presupuesto ejecutado '+(P.sem?'2.º':'1.er')+' sem. '+X.yPres:'Sin presupuesto de referencia'}</span></button></div>`)}
+    <div class="rd-main">
+      <div class="rd-c w"><h3>CARGA POR MES · ${P.nom.toUpperCase()}</h3>${cols}</div>
+      <div class="rd-c"><h3>PREVENTIVO POR GRUPO · PROGRAMADAS Y CUMPLIMIENTO ${X.prevY}-${P.sem+1}</h3>${gRows||'<p class="empty">Sin plan anual.</p>'}<p class="hint" style="margin:8px 0 0;">El % es lo que se cumplió en el mismo semestre de ${X.prevY}: los grupos en rojo o naranja necesitan más gente o fechas más holgadas.</p></div>
+      <div class="rd-c"><h3>PENDIENTES QUE PASAN AL SEMESTRE · ${X.pend.length}</h3>${pRows||'<p class="empty">No hay actividades abiertas.</p>'}${pLista}<p class="hint" style="margin:8px 0 0;">Actividades abiertas hoy (pendientes, en proceso o no ejecutadas). Toca un área para verlas.</p></div>
+      <div class="rd-c w"><h3>PARA PROGRAMAR</h3>${av.map(a=>`<div style="display:flex;gap:10px;align-items:flex-start;font-size:12.5px;padding:9px 11px;border-radius:10px;margin-bottom:6px;background:${a[0]};"><span style="flex:none;margin-top:1px;">${iconoSvg(a[1],16)}</span><div>${a[2]}</div></div>`).join('')}</div>
     </div></div>`;
   } else if(resTab==='plan'){
     let R0=null,R1=null,pm=new Array(12).fill(0),dm=new Array(12).fill(0),tP=0,tD=0;
@@ -5695,6 +5756,14 @@ function renderResumen(){
   document.querySelectorAll('#resDash [data-rps]').forEach(r=>r.addEventListener('click', ()=>{ const k = +r.dataset.rps; resPlanSem = resPlanSem===k ? null : k; renderResumen(); }));
   const rt = document.getElementById('rdTodo'); if(rt) rt.addEventListener('click', ()=>{ resPlanSem = null; renderResumen(); });
   document.querySelectorAll('#resSwitch button').forEach(bt=>bt.addEventListener('click', ()=>{ resTab = bt.dataset.rt; resDrill = null; renderResumen(); }));
+  document.querySelectorAll('#resDash [data-proyarea]').forEach(x=>x.addEventListener('click', ()=>{ proyArea = proyArea===x.dataset.proyarea ? null : x.dataset.proyarea; renderResumen(); }));
+  const pcp = document.getElementById('proyCrearPlan');
+  if(pcp) pcp.addEventListener('click', async ()=>{
+    const P = proySem(), prevY = String(+P.ny-1);
+    if(planAnual[P.ny] || !planAnual[prevY] || !await customConfirm('¿Crear el plan '+P.ny+' copiando el de '+prevY+' (mismas actividades y semanas, sin cumplimientos)?')) return;
+    planAnual[P.ny] = JSON.parse(JSON.stringify(planAnual[prevY])); planAnual[P.ny].forEach(g=>g.a.forEach(a=>{ a.h = '0'.repeat(48); a.rp = []; }));
+    await savePlanAnual(); showToast('Plan '+P.ny+' creado. Ajústalo en Plan anual.'); renderResumen();
+  });
   document.querySelectorAll('#resDash [data-ordencat]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
       document.querySelector('#mantSubActividades nav.tabs button[data-view="actividades"]').click();
@@ -10801,7 +10870,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-07-1440';
+const APP_VERSION = '2026-12-07-1448';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
