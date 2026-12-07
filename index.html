@@ -7417,8 +7417,8 @@ function construirHojaVidaHTML(aireId){
   let linajeHtml = '';
   if(predecesor || sucesor){
     linajeHtml = `<div style="margin:10px 0;padding:10px 12px;background:#EAF6F1;border-radius:6px;font-size:11px;">`;
-    if(predecesor) linajeHtml += `<div>🔄 Este equipo reemplazó, por deterioro, al equipo anterior instalado en ${esc(predecesor.ubicacion)||'este salón'} (dado de baja el ${predecesor.ultimoMant?fmtDate(predecesor.ultimoMant):'—'}).</div>`;
-    if(sucesor) linajeHtml += `<div>⚠ Este equipo fue dado de baja por deterioro y reemplazado por un equipo nuevo en la misma ubicación.</div>`;
+    if(predecesor) linajeHtml += `<div><span style="display:inline-block;vertical-align:-2px;">${iconoSvg('cambiar',14)}</span> Este equipo reemplazó, por deterioro, al equipo anterior instalado en ${esc(predecesor.ubicacion)||'este salón'} (dado de baja el ${predecesor.ultimoMant?fmtDate(predecesor.ultimoMant):'—'}).</div>`;
+    if(sucesor) linajeHtml += `<div><span style="display:inline-block;vertical-align:-2px;">${iconoSvg('alerta',14)}</span> Este equipo fue dado de baja por deterioro y reemplazado por un equipo nuevo en la misma ubicación.</div>`;
     linajeHtml += `</div>`;
   }
 
@@ -10800,7 +10800,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-07-1403';
+const APP_VERSION = '2026-12-07-1434';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -16600,9 +16600,9 @@ function renderIndicador(){
       <p class="hint" style="margin:8px 0 0;">2024 y 2025: datos de la ficha. Años del Plan anual: calculados desde el cronograma (12 semanas por trimestre, actividades programadas hasta la fecha de corte).</p>
       ${tit('CRITERIOS PARA EL ANÁLISIS')}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:11.5px;">
-        <div style="border-left:4px solid #2e9e6b;padding:8px 10px;background:#f4faf7;"><b>90 % – 100 % · 🟢 Sobresaliente</b><br>El cumplimiento del plan de mantenimiento preventivo es satisfactorio y garantiza la conservación, disponibilidad y funcionamiento adecuado de la infraestructura, equipos y mobiliario institucional.</div>
-        <div style="border-left:4px solid #c98a00;padding:8px 10px;background:#fdf8ec;"><b>60 % – 89 % · 🟡 Adecuado</b><br>El nivel de ejecución presenta desviaciones respecto a lo programado, por lo que requiere seguimiento y priorización de las actividades pendientes para asegurar el cumplimiento oportuno del plan.</div>
-        <div style="border-left:4px solid #c0392b;padding:8px 10px;background:#fbf0ee;"><b>0 % – 59 % · 🔴 Deficiente</b><br>El cumplimiento es insuficiente y puede afectar la disponibilidad, conservación y funcionamiento de los recursos institucionales, por lo que requiere acciones correctivas y de seguimiento.</div>
+        <div style="border-left:4px solid #2e9e6b;padding:8px 10px;background:#f4faf7;"><b>90 % – 100 % · <span style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#2e9e6b;vertical-align:0;"></span> Sobresaliente</b><br>El cumplimiento del plan de mantenimiento preventivo es satisfactorio y garantiza la conservación, disponibilidad y funcionamiento adecuado de la infraestructura, equipos y mobiliario institucional.</div>
+        <div style="border-left:4px solid #c98a00;padding:8px 10px;background:#fdf8ec;"><b>60 % – 89 % · <span style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#E8B923;vertical-align:0;"></span> Adecuado</b><br>El nivel de ejecución presenta desviaciones respecto a lo programado, por lo que requiere seguimiento y priorización de las actividades pendientes para asegurar el cumplimiento oportuno del plan.</div>
+        <div style="border-left:4px solid #c0392b;padding:8px 10px;background:#fbf0ee;"><b>0 % – 59 % · <span style="display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#c0392b;vertical-align:0;"></span> Deficiente</b><br>El cumplimiento es insuficiente y puede afectar la disponibilidad, conservación y funcionamiento de los recursos institucionales, por lo que requiere acciones correctivas y de seguimiento.</div>
       </div>
       ${tit('ANÁLISIS DE RESULTADOS DEL INDICADOR')}
       <div class="table-wrap"><table><thead><tr><th style="width:80px">Periodo</th><th>Análisis</th></tr></thead><tbody>${anos.slice().reverse().map(y=>`<tr><td><b>${y}</b></td><td style="white-space:normal;font-size:12.5px;line-height:1.5;"><div data-inddet="${y}" style="cursor:pointer;" title="Ver detalle">${esc(corto(y))}</div></td></tr>`).join('')}</tbody></table></div>
