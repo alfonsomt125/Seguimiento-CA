@@ -5538,11 +5538,28 @@ document.getElementById('lightboxBg').addEventListener('click',(e)=>{ if(e.targe
 /* ============================================================
    RENDER: RESUMEN
    ============================================================ */
-let resTab = 'act', resPlanSem = null, resSem = 0, resDrill = null, proyArea = null;
+let resTab = 'act', resPlanSem = null, resSem = 0, resDrill = null, proyArea = null, proyPico = null;
 /* Próximo semestre a programar: si hoy es 1.er semestre → 2.º del mismo año; si es 2.º → 1.er del siguiente. */
 function proySem(){ const d = new Date(), y = d.getFullYear(), s1 = d.getMonth()>=6; const ny = s1 ? y+1 : y, sem = s1 ? 0 : 1; return {ny:String(ny), sem, etq: ny+'-'+(sem+1), m0: sem*6, nom:(sem?'2.º':'1.er')+' semestre '+ny}; }
 /* Proyección: preventivas del plan (del año o, si no existe, el patrón del año anterior), pendientes abiertos,
    correctivos/proyectos promedio de esos meses en años anteriores y cumplimiento del mismo semestre del año anterior. */
+/* Tareas que se pueden mover del mes pico: inspecciones y revisiones. Los trabajos de vacaciones (pintura, sillas, cubiertas…) se quedan. */
+const PROY_MOVIBLE = /^\s*(inspecci|revisi|prueba|limpieza de cajas|limpieza de canales de desag|reemplazo|cambio de tuber|lubricaci)/i, PROY_FIJO = /silla|cubierta|pintura/i;
+function proyMovibles(plan, i0, mes){ const out = []; (plan||[]).forEach(g=>g.a.forEach(a=>{ if(!PROY_MOVIBLE.test(a.t||'') || PROY_FIJO.test(a.t||'')) return;
+  for(let k=0;k<4;k++){ const i = i0+mes*4+k; if((a.p||'')[i]==='1' && (a.h||'')[i]!=='1') out.push({a,i}); } })); return out; }
+/* Pasa cada una a la semana con menos carga de los meses destino, preferiblemente un mes donde esa tarea no esté ya. */
+function proyMoverPico(plan, i0, mes, destinos){
+  const carga = new Array(48).fill(0); plan.forEach(g=>g.a.forEach(a=>{ for(let i=0;i<48;i++) if((a.p||'')[i]==='1') carga[i]++; }));
+  const movs = proyMovibles(plan, i0, mes);
+  movs.forEach(m=>{
+    const p = m.a.p.split(''), ws = [];
+    destinos.forEach(d=>{ const yaEsta = [0,1,2,3].some(k=>p[i0+d*4+k]==='1'); for(let k=0;k<4;k++){ const w = i0+d*4+k; if(p[w]!=='1') ws.push([yaEsta?1:0, carga[w], w]); } });
+    if(!ws.length) return;
+    ws.sort((x,y)=>x[0]-y[0] || x[1]-y[1] || x[2]-y[2]); const w = ws[0][2];
+    p[m.i] = '0'; p[w] = '1'; m.a.p = p.join(''); carga[m.i]--; carga[w]++; m.a2 = w;
+  });
+  return movs.filter(m=>m.a2!==undefined).length;
+}
 function proyCalc(){
   const P = proySem(), MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'].slice(P.m0, P.m0+6);
   const planPropio = !!planAnual[P.ny], prevY = String(+P.ny-1), base = planAnual[P.ny] || planAnual[prevY] || null;
@@ -5666,14 +5683,16 @@ function renderResumen(){
     const gRows = X.grupos.slice().sort((a,b)=>b.prog-a.prog).map(g=>`<div class="rd-row" style="grid-template-columns:minmax(90px,1fr) 34px 1fr 44px;"><span class="n" title="${esc(g.n)}">${esc(g.n)}</span><b>${g.prog}</b><div class="rd-trk"><i style="width:${(g.cump||0)*100}%;background:${col(g.cump)};"></i></div><b style="color:${col(g.cump)};">${pc(g.cump)}</b></div>`).join('');
     const areas = Object.keys(X.porArea).sort((a,b)=>X.porArea[b].length-X.porArea[a].length), mxA = Math.max(1,...areas.map(a=>X.porArea[a].length));
     const pRows = areas.map(a=>`<div class="rd-row rd-pick${proyArea===a?' sel':''}" data-proyarea="${esc(a)}"><span class="n" title="${esc(a)}">${esc(a)}</span><div class="rd-trk"><i style="width:${X.porArea[a].length/mxA*100}%;background:#F29622;"></i></div><b>${X.porArea[a].length}</b></div>`).join('');
-    const pLista = proyArea && X.porArea[proyArea] ? `<div style="border-top:1px solid #e3e8f2;margin-top:8px;padding-top:6px;">${X.porArea[proyArea].map(a=>`<div class="rd-row rd-pick" data-ract="${a.id}" style="grid-template-columns:1fr auto;"><span class="n" title="${esc(a.proyecto)}">${esc(a.proyecto)}</span><small style="color:var(--gray);">${esc(a.estado||'')}${a.fechaFin?' · '+fmtDate(a.fechaFin):''}</small></div>`).join('')}</div>` : '';
+    const pLista = proyArea && X.porArea[proyArea] ? `<div style="border-top:1px solid #e3e8f2;margin-top:8px;padding-top:6px;">${X.porArea[proyArea].map(a=>`<div class="rd-row" style="grid-template-columns:1fr auto auto;"><span class="n rd-pick" data-ract="${a.id}" title="${esc(a.proyecto)}">${esc(a.proyecto)}</span><small style="color:var(--gray);">${esc(a.estado||'')}${a.fechaFin?' · '+fmtDate(a.fechaFin):''}</small><button type="button" class="secondary" data-proyfin="${a.id}" title="Ya se terminó: sale de los pendientes" style="padding:3px 9px;font-size:11px;display:inline-flex;gap:4px;align-items:center;">${iconoSvg('ok',13)} Culminada</button></div>`).join('')}</div>` : '';
     // avisos para programar
     const av = [];
     const iMax = X.prev.indexOf(Math.max(...X.prev));
     if(X.totPrev && X.prev[iMax] > X.totPrev*0.3){
       const top = X.grupos.slice().sort((a,b)=>b.pm[iMax]-a.pm[iMax]).filter(g=>g.pm[iMax]).slice(0,2);
       const suaves = X.prev.map((v,i)=>[v,i]).filter(x=>x[1]!==iMax).sort((a,b)=>a[0]-b[0]).slice(0,2).sort((a,b)=>a[1]-b[1]);
-      av.push(['#FFF4E5','alerta',`<b>${X.MES[iMax]} concentra ${X.prev[iMax]} de ${X.totPrev} preventivas (${Math.round(X.prev[iMax]/X.totPrev*100)} %)</b>${iMax===0&&X.pend.length?' junto con los '+X.pend.length+' pendientes':''}. Conviene mover parte de ${top.map(g=>esc(g.n)+' ('+g.pm[iMax]+')').join(' y ')} a ${suaves.map(x=>X.MES[x[1]].toLowerCase()+' ('+x[0]+')').join(' y ')}.`]);
+      const nMov = proyMovibles(planAnual[P.ny] || planAnual[X.prevY], P.sem*24, iMax).length, aMes = suaves.map(x=>X.MES[x[1]].toLowerCase()+' ('+x[0]+')').join(' y ');
+      proyPico = {mes:iMax, destinos:suaves.map(x=>x[1])};
+      av.push(['#FFF4E5','alerta',`<b>${X.MES[iMax]} concentra ${X.prev[iMax]} de ${X.totPrev} preventivas (${Math.round(X.prev[iMax]/X.totPrev*100)} %)</b>${iMax===0&&X.pend.length?' junto con los '+X.pend.length+' pendientes':''}. ${nMov ? `Los trabajos que necesitan el colegio vacío (pintura, sillas, cubiertas…) se quedan; las <b>${nMov} inspecciones y revisiones</b> pueden pasar a ${aMes}.${X.planPropio ? `<br><button type="button" class="primary" id="proyMover" style="margin-top:8px;">Pasar ${nMov} inspecciones de ${X.MES[iMax].toLowerCase()} a ${suaves.map(x=>X.MES[x[1]].toLowerCase()).join(' y ')}</button>` : ` Primero crea el plan ${P.ny}.`}` : `Lo que queda son sobre todo trabajos que necesitan el colegio vacío (${top.map(g=>esc(g.n)+' '+g.pm[iMax]).join(', ')}); se dejan en este mes.`}`]);
     }
     const bajos = X.grupos.filter(g=>g.cump!==null && g.cump<0.6).sort((a,b)=>a.cump-b.cump);
     if(bajos.length) av.push(['#FDEDEB','alerta',`<b>${bajos.map(g=>esc(g.n)+' ('+pc(g.cump)+')').join(', ')}</b> ${bajos.length>1?'fueron los grupos':'fue el grupo'} con menor cumplimiento en el ${P.sem?'2.º':'1.er'} semestre ${X.prevY}: revisar frecuencia o asignar responsable fijo.`]);
@@ -5686,7 +5705,7 @@ function renderResumen(){
     <div class="rd-main">
       <div class="rd-c w"><h3>CARGA POR MES · ${P.nom.toUpperCase()}</h3>${cols}</div>
       <div class="rd-c"><h3>PREVENTIVO POR GRUPO · PROGRAMADAS Y CUMPLIMIENTO ${X.prevY}-${P.sem+1}</h3>${gRows||'<p class="empty">Sin plan anual.</p>'}<p class="hint" style="margin:8px 0 0;">El % es lo que se cumplió en el mismo semestre de ${X.prevY}: los grupos en rojo o naranja necesitan más gente o fechas más holgadas.</p></div>
-      <div class="rd-c"><h3>PENDIENTES QUE PASAN AL SEMESTRE · ${X.pend.length}</h3>${pRows||'<p class="empty">No hay actividades abiertas.</p>'}${pLista}<p class="hint" style="margin:8px 0 0;">Actividades abiertas hoy (pendientes, en proceso o no ejecutadas). Toca un área para verlas.</p></div>
+      <div class="rd-c"><h3>PENDIENTES QUE PASAN AL SEMESTRE · ${X.pend.length}</h3>${pRows||'<p class="empty">No hay actividades abiertas.</p>'}${pLista}<p class="hint" style="margin:8px 0 0;">Actividades abiertas hoy (pendientes, en proceso o no ejecutadas). Toca un área para verlas; si alguna ya se terminó, márcala «Culminada» y sale de la proyección.</p></div>
       <div class="rd-c w"><h3>PARA PROGRAMAR</h3>${av.map(a=>`<div style="display:flex;gap:10px;align-items:flex-start;font-size:12.5px;padding:9px 11px;border-radius:10px;margin-bottom:6px;background:${a[0]};"><span style="flex:none;margin-top:1px;">${iconoSvg(a[1],16)}</span><div>${a[2]}</div></div>`).join('')}</div>
     </div></div>`;
   } else if(resTab==='plan'){
@@ -5757,6 +5776,19 @@ function renderResumen(){
   const rt = document.getElementById('rdTodo'); if(rt) rt.addEventListener('click', ()=>{ resPlanSem = null; renderResumen(); });
   document.querySelectorAll('#resSwitch button').forEach(bt=>bt.addEventListener('click', ()=>{ resTab = bt.dataset.rt; resDrill = null; renderResumen(); }));
   document.querySelectorAll('#resDash [data-proyarea]').forEach(x=>x.addEventListener('click', ()=>{ proyArea = proyArea===x.dataset.proyarea ? null : x.dataset.proyarea; renderResumen(); }));
+  document.querySelectorAll('#resDash [data-proyfin]').forEach(bt=>bt.addEventListener('click', async ev=>{
+    ev.stopPropagation(); const a = activities.find(x=>String(x.id)===bt.dataset.proyfin); if(!a) return;
+    if(!await customConfirm('¿Marcar «'+(a.proyecto||'')+'» como Finalizada (100 %)? Sale de los pendientes del próximo semestre.')) return;
+    a.estado = 'Finalizado'; a.avance = 100; await saveActivities(); showToast('Actividad finalizada.'); renderResumen();
+  }));
+  const pmv = document.getElementById('proyMover');
+  if(pmv) pmv.addEventListener('click', async ()=>{
+    const P = proySem(), plan = planAnual[P.ny]; if(!plan || !proyPico) return;
+    const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'], m0 = P.sem*6;
+    if(!await customConfirm('¿Pasar las inspecciones y revisiones de '+MES[m0+proyPico.mes]+' a '+proyPico.destinos.map(d=>MES[m0+d]).join(' y ')+' en el plan '+P.ny+'? Cada una va a la semana con menos carga. Los trabajos de vacaciones no se mueven.')) return;
+    const n = proyMoverPico(plan, P.sem*24, proyPico.mes, proyPico.destinos);
+    await savePlanAnual(); showToast(n+' tareas movidas en el plan '+P.ny+'. Puedes ajustarlas en Plan anual.'); renderResumen();
+  });
   const pcp = document.getElementById('proyCrearPlan');
   if(pcp) pcp.addEventListener('click', async ()=>{
     const P = proySem(), prevY = String(+P.ny-1);
@@ -10870,7 +10902,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-07-1448';
+const APP_VERSION = '2026-12-07-1452';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
