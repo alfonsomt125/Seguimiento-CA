@@ -259,7 +259,7 @@
   nav.tabs button[data-aireview="equipos"]::before{content:"";width:17px;height:17px;flex:none;background:#03459B;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11%22/%3E%3Cpath d=%22M9 4l3 2 3-2M9 20l3-2 3 2%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11%22/%3E%3Cpath d=%22M9 4l3 2 3-2M9 20l3-2 3 2%22/%3E%3C/svg%3E") center/contain no-repeat;}
   nav.tabs button[data-aireview="reportes"]::before{content:"";width:17px;height:17px;flex:none;background:#03459B;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z%22/%3E%3C/svg%3E") center/contain no-repeat;}
   nav.tabs button[data-aireview="cronograma"]::before{content:"";width:17px;height:17px;flex:none;background:#03459B;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%225%22 width=%2218%22 height=%2216%22 rx=%222%22/%3E%3Cpath d=%22M3 10h18M8 3v4M16 3v4%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.9%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%225%22 width=%2218%22 height=%2216%22 rx=%222%22/%3E%3Cpath d=%22M3 10h18M8 3v4M16 3v4%22/%3E%3C/svg%3E") center/contain no-repeat;}
-  nav.tabs button.active.active::before{background:#F29622;}
+  nav.tabs button.active.active::before,#module-inventario nav.tabs button.active::before{background:#F29622;}
   .dot-tipo{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:5px;vertical-align:0;border:1.5px solid rgba(1,22,50,.25);}
   .ic-auto{display:inline-flex;vertical-align:-0.18em;}.ic-auto svg{width:1.15em;height:1.15em;vertical-align:0;}
   .mapa-marker .ic-auto{color:#fff;}
@@ -10801,7 +10801,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-07-1439';
+const APP_VERSION = '2026-12-07-1440';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -15249,7 +15249,7 @@ function renderTrabajadorTiles(){
   const esMant = trabEsMantFn();
   const gm = rows.filter(esMant), ga = rows.filter(t=>!esMant(t));
   const tabs = document.getElementById('trabGrupoTabs');
-  tabs.innerHTML = [['','Todos',rows.length],['man','🔧 Mantenimiento',gm.length],['adm','🗂️ Administrativo',ga.length]].map(x=>`<button class="year-pill${entGrupo===x[0]?' active':''}" data-trabgrupo="${x[0]}">${x[1]} · ${x[2]}</button>`).join('');
+  tabs.innerHTML = [['','Todos',rows.length],['man','👤 Mantenimiento',gm.length],['adm','👤 Administrativo',ga.length]].map(x=>`<button class="year-pill${entGrupo===x[0]?' active':''}" data-trabgrupo="${x[0]}">${x[1]} · ${x[2]}</button>`).join('');
   tabs.querySelectorAll('[data-trabgrupo]').forEach(b=>b.addEventListener('click', ()=>{ entGrupo = b.dataset.trabgrupo; renderTrabajadorTiles(); }));
   const tile = t=>`
     <div class="tile-card" data-trabtile="${t.id}">
@@ -15351,7 +15351,7 @@ function renderPersonal(){
   const act = trabajadores.filter(t=>!t.inactivo), inact = trabajadores.length-act.length;
   const kpi = (n,l,c)=>`<div class="kpi"><div class="num"${c?` style="color:${c}"`:''}>${n}</div><div class="lbl">${l}</div></div>`;
   document.getElementById('persKpis').innerHTML = kpi(act.length,'Personas activas') + kpi(act.filter(t=>huellaRegistrados.has(t.id)).length,'👆 Con huella en el celular','#1F7A5C') + kpi(act.filter(t=>rostrosRegistrados.has(t.id)).length,'🙂 Con rostro registrado','#1F7A5C') + kpi(act.filter(t=>!t.celular).length,'📱 Sin número de WhatsApp','#B36B0C');
-  const filtros = [['','Todos',act.length],['man','🔧 Mantenimiento',act.filter(esMant).length],['adm','🗂️ Administrativo',act.filter(t=>!esMant(t)).length],['sin','Sin verificación',act.filter(t=>!verif(t)).length]];
+  const filtros = [['','Todos',act.length],['man','👤 Mantenimiento',act.filter(esMant).length],['adm','👤 Administrativo',act.filter(t=>!esMant(t)).length],['sin','Sin verificación',act.filter(t=>!verif(t)).length]];
   if(inact) filtros.push(['inact','Inactivos',inact]);
   const fe = document.getElementById('persFiltros');
   fe.innerHTML = filtros.map(x=>`<button class="year-pill${persFiltro===x[0]?' active':''}" data-pf="${x[0]}">${x[1]} · ${x[2]}</button>`).join('');
@@ -15363,7 +15363,7 @@ function renderPersonal(){
     .sort((a,b)=>a.nombre.localeCompare(b.nombre));
   const ic = (ok,txt)=>`<span class="ver-ic ${ok?'si':'no'}">${txt}</span>`;
   body.innerHTML = rows.map(t=>`<tr><td><b>${esc(t.nombre)}</b>${t.inactivo?' <small style="color:var(--gray);">(inactivo)</small>':''}${t.cedula?`<br><small style="color:var(--gray);">C.C. ${esc(t.cedula)}</small>`:''}</td>
-    <td>${[t.cargo,t.area].filter(Boolean).map(esc).join(' · ')||'—'}</td><td>${esMant(t)?'🔧 Mantenimiento':'🗂️ Administrativo'}</td>
+    <td>${[t.cargo,t.area].filter(Boolean).map(esc).join(' · ')||'—'}</td><td>👤 ${esMant(t)?'Mantenimiento':'Administrativo'}</td>
     <td>${t.celular?esc(t.celular):'<span style="color:#B36B0C;">Sin número</span>'}</td>
     <td>${ic(huellaRegistrados.has(t.id),'👆 Huella')}${ic(rostrosRegistrados.has(t.id),'🙂 Rostro')}${ic(!!t.pinHash,'🔢 PIN')}${verif(t)?'':' <small style="color:var(--red);">solo firma</small>'}</td>
     <td><button class="ghost" data-pedit="${t.id}" style="font-size:12px;padding:5px 12px;">Editar</button></td></tr>`).join('') || '<tr><td colspan="6" class="hint" style="text-align:center;padding:18px;">No hay personas con ese filtro.</td></tr>';
