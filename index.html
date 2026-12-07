@@ -10704,7 +10704,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-07-1329';
+const APP_VERSION = '2026-12-07-1330';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13344,6 +13344,8 @@ const ICONOS_UI = {
   descargar:'<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   excel:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
   correo:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  maletin:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  personaMas:'<circle cx="10" cy="8" r="3.5"/><path d="M4 20c0-3.3 2.7-6 6-6s6 2.7 6 6M19 8v6M16 11h6"/>',
   enlace:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
 };
 function iconoSvg(k, n){ n = n || 15; return `<svg class="ic-svg" viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS_SVG[k]||ICONOS_UI[k]||ICONOS_SVG.caja}</svg>`; }
@@ -15173,6 +15175,7 @@ function renderTrabajadorTiles(){
 
   const otraPersonaTile = `
     <div class="tile-card" id="tileOtraPersona" style="border-style:dashed;border-color:var(--gray);background:var(--paper-2);">
+      <div class="tc-ic" style="background:#fff;color:var(--gray);">${iconoSvg('personaMas', 18)}</div>
       <div class="tc-name">+ Otra persona</div>
       <div class="tc-sub">No está en la lista</div>
     </div>`;
@@ -15185,6 +15188,7 @@ function renderTrabajadorTiles(){
   tabs.querySelectorAll('[data-trabgrupo]').forEach(b=>b.addEventListener('click', ()=>{ entGrupo = b.dataset.trabgrupo; renderTrabajadorTiles(); }));
   const tile = t=>`
     <div class="tile-card" data-trabtile="${t.id}">
+      <div class="tc-ic" title="${esMant(t)?'Mantenimiento':'Administrativo'}">${iconoSvg(esMant(t)?'herr':'maletin', 18)}</div>
       <div class="tc-name">${esc(t.nombre)}</div>
       <div class="tc-sub">${esc(t.cargo)||esc(t.area)||''}</div>
     </div>`;
