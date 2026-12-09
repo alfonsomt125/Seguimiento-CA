@@ -1059,6 +1059,20 @@
   #bitacoraList .entry-del{top:10px;opacity:.35;}#bitacoraList .entry:hover .entry-del{opacity:1;}
   .ps-wrap{display:grid;grid-template-columns:270px minmax(0,1fr);gap:0;background:#fff;border-radius:16px;overflow:hidden;box-shadow:var(--shadow);}
   .ps-side{background:#011632;color:#fff;padding:26px 24px;}
+  .res-bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 10px;margin-bottom:14px;box-shadow:0 1px 3px rgba(1,22,50,.06);}
+  .res-bar .he-switch{margin:0;}
+  .res-vt button{display:inline-flex;align-items:center;gap:7px;}
+  .res-vt button.active{background:#011632;color:#fff;}
+  .res-vt button.active .ic-svg{color:#F29622;}
+  .res-sp{flex:1;}
+  .res-etq{font-style:normal;}
+  .res-bar .year-pills-wrap{margin:0;}
+  #resYrSlot{display:flex;gap:10px;align-items:center;}
+  .res-chip{font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;background:#FFF4E5;color:#B45309;}
+  .res-ib{min-width:38px;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#03459B;display:inline-grid;place-items:center;cursor:pointer;font:600 12px Poppins,sans-serif;}
+  .res-ib.on{background:#03459B;color:#fff;border-color:#03459B;}
+  @media(max-width:700px){.res-bar{flex-direction:column;flex-wrap:nowrap;align-items:stretch;}.res-vt{display:flex;}.res-vt button{flex:1 1 0;min-width:0;justify-content:center;padding:8px 4px;font-size:12.5px;}.res-etq{display:none;}.res-bar .year-pills button{flex:1 0 auto;white-space:nowrap;padding:6px 7px;font-size:12.5px;}.res-bar>*,.res-bar #resYrSlot>*{min-width:0;}.res-bar .year-pills{min-width:0;flex:1;}.res-ib{flex:none;}.res-vt button .ic-svg{display:none;}.res-sp{display:none;}
+    .res-bar .year-pills-wrap{flex:1;min-width:0;}.res-bar .year-pills-label{display:none;}.res-bar .year-pills{flex-wrap:nowrap;overflow-x:auto;}.res-chip{text-align:center;}}
   .ps-kick{font-size:10px;font-weight:600;letter-spacing:1.3px;color:#F29622;text-transform:uppercase;}
   .ps-sem{font-size:20px;font-weight:700;line-height:1.2;margin-top:6px;}
   .ps-rule{width:40px;height:3px;background:#F29622;margin:16px 0;}
@@ -1259,7 +1273,7 @@
 
   <!-- ===================== RESUMEN ===================== -->
   <section class="view active" id="view-resumen">
-    <div class="year-pills-wrap">
+    <div class="year-pills-wrap" id="resYrWrap">
       <span class="year-pills-label">Año</span>
       <div class="year-pills" id="resumenAno" data-value=""></div>
     </div>
@@ -4012,6 +4026,7 @@ const ICONOS_SVG = {
 };
 /* Íconos de botones (no aparecen en la paleta de categorías) */
 const ICONOS_UI = {
+  tendencia:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   tablero:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   entrada:'<path d="M12 3v11M7 9l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   salida:'<path d="M12 14V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
@@ -5661,8 +5676,10 @@ function renderResumen(){
     const tit = d.t==='causa' ? 'Reprogramadas · '+d.v : d.t==='estado' ? d.v : d.t==='mes' ? ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][d.v]+' '+mY : d.v;
     drillHTML = `<div class="rd-c w rd-hl" id="rdDrill"><h3>${esc(tit).toUpperCase()} · ${lst.length} ACTIVIDADES <button type="button" class="rd-x" id="rdDrillX" aria-label="Cerrar">✕</button></h3>${lst.map(a=>`<div class="rd-ar" data-ract="${a.id}"><div class="rd-art"><b>${esc(a.proyecto)}</b><small>${[esc(a.area||''), a.estado, a.fechaInicio?fmtDate(a.fechaInicio)+(a.fechaFin?' → '+fmtDate(a.fechaFin):''):(a.fechaFin?'Fin '+fmtDate(a.fechaFin):'')].filter(Boolean).join(' · ')}</small></div><span class="rd-arp">${Number(a.avance)||0}%</span><i>›</i></div>`).join('')||'<p class="empty">Sin actividades.</p>'}<p class="hint" style="margin:8px 0 0;">Toca una actividad para ver su detalle.</p></div>`;
   }
-  const sw0 = `<div class="he-switch" id="resSwitch">${[['act','Actividades'],['plan','Plan anual'],['proy','Proyección '+proySem().etq]].map(x=>`<button data-rt="${x[0]}"${x[0]===resTab?' class="active"':''}>${x[1]}</button>`).join('')}</div>`;
-  const sw = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' + sw0 + (false ? `<div class="he-switch" id="resSemSw">${[[0,'Todo el año'],[1,'1.er semestre'],[2,'2.º semestre']].map(x=>`<button data-rsem="${x[0]}"${x[0]===resSem?' class="active"':''}>${x[1]}</button>`).join('')}</div>` : '') + '</div>';
+  const sw0 = `<div class="he-switch res-vt" id="resSwitch">${[['act','Actividades','tablero'],['plan','Plan anual','calendario'],['proy','Proyección<em class="res-etq"> '+proySem().etq+'</em>','tendencia']].map(x=>`<button data-rt="${x[0]}"${x[0]===resTab?' class="active"':''}>${iconoSvg(x[2],16)}<span>${x[1]}</span></button>`).join('')}</div>`
+    + `<div class="res-sp"></div><div id="resYrSlot"></div>`
+    + (resTab==='proy' ? (()=>{ const P = proySem(); return `<span class="res-chip">${P.nom} · basado en el plan ${planAnual[P.ny]?P.ny:(+P.ny-1)}</span>`; })() : '');
+  const sw = '<div class="res-bar">' + sw0 + (false ? `<div class="he-switch" id="resSemSw">${[[0,'Todo el año'],[1,'1.er semestre'],[2,'2.º semestre']].map(x=>`<button data-rsem="${x[0]}"${x[0]===resSem?' class="active"':''}>${x[1]}</button>`).join('')}</div>` : '') + '</div>';
   const side = (k,big,bl,extra)=>`<div class="rd-side"><div class="ps-kick">${k}</div><div class="ps-big" style="margin-top:14px;">${big}</div><div class="ps-bl">${bl}</div>${extra}</div>`;
   let body = '';
   if(resTab==='act'){
@@ -5762,7 +5779,9 @@ function renderResumen(){
       <div class="rd-c w"><h3>ACTIVIDADES CON MÁS ENTRADAS</h3>${topRows||'<p class="empty">Sin entradas aún.</p>'}</div>
     </div></div>`;
   }
+  const resYr = document.getElementById('resYrWrap');
   document.getElementById('resDash').innerHTML = sw + body;
+  if(resYr){ document.getElementById('resYrSlot').appendChild(resYr); resYr.style.display = resTab==='proy' ? 'none' : ''; }
   document.getElementById('resRecent').style.display = resTab==='bit' ? '' : 'none';
   const drill = (t,v)=>{ resDrill = (resDrill && resDrill.t===t && resDrill.v===v) ? null : {t,v}; renderResumen(); const el = document.getElementById('rdDrill'); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); };
   document.querySelectorAll('#resDash [data-rest]').forEach(x=>x.addEventListener('click', ()=>drill('estado', x.dataset.rest)));
@@ -5823,8 +5842,8 @@ function renderResumen(){
       if(resEdit){ const k = vis.indexOf(i); c.insertAdjacentHTML('afterbegin', `<div class="rd-ed"><button data-mv="-1" data-cid="${i}"${k===0?' disabled':''} aria-label="Subir">↑</button><button data-mv="1" data-cid="${i}"${k===vis.length-1?' disabled':''} aria-label="Bajar">↓</button><button data-wd="${i}" aria-label="Ancho" title="Ancho">⇔</button><button data-hide="${i}" aria-label="Quitar">✕</button></div><div class="rd-rz" data-rz="${i}" title="Arrastra para cambiar la altura"></div>`); }
     });
     const bar = document.querySelector('#resDash > div'), eb = document.createElement('button');
-    eb.className = 'btn-ghost'; eb.id = 'rdEditBtn'; eb.textContent = resEdit ? 'Listo' : 'Personalizar'; eb.style.cssText = 'padding:6px 12px;border:1px solid #d5dcea;border-radius:8px;background:#fff;font:600 12px Poppins,sans-serif;cursor:pointer;';
-    if(bar) bar.appendChild(eb);
+    eb.className = 'res-ib'+(resEdit?' on':''); eb.id = 'rdEditBtn'; eb.type = 'button'; eb.title = resEdit ? 'Terminar de personalizar' : 'Personalizar tarjetas'; eb.innerHTML = resEdit ? 'Listo' : iconoSvg('ajustes',18);
+    const ys = document.getElementById('resYrSlot'); if(ys) ys.appendChild(eb); else if(bar) bar.appendChild(eb);
     eb.addEventListener('click', ()=>{ resEdit = !resEdit; renderResumen(); });
     if(resEdit && L.h.length){ rm.insertAdjacentHTML('beforeend', `<div class="rd-c w"><h3>OCULTAS</h3>${L.h.map(i=>`<button class="rd-more" data-show="${i}" style="margin-right:14px;">+ ${(RES_CARDS.find(x=>x[1]===i)||[])[2]||i}</button>`).join('')}</div>`); }
     rm.querySelectorAll('[data-mv]').forEach(b=>b.addEventListener('click', ()=>{ const i = b.dataset.cid, d = +b.dataset.mv, a = vis.indexOf(i), o = vis[a+d]; if(!o) return; const p = L.o.indexOf(i), q = L.o.indexOf(o); L.o[p] = o; L.o[q] = i; resGuardarLay(); renderResumen(); }));
@@ -10902,7 +10921,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-07-1452';
+const APP_VERSION = '2026-12-09-1201';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
