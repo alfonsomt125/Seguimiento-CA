@@ -6940,7 +6940,7 @@ function renderAireRD(){
   const top = Object.entries(corr).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,n])=>{ const a=eq.find(x=>x.id===id); return a?`<div class="rd-row rd-pick" data-airedet="${esc(id)}"><span class="n" title="${esc(a.ubicacion||'')}">${esc(a.ubicacion||'—')}</span><div class="rd-trk"><i style="width:${n/Math.max(...Object.values(corr))*100}%;background:#F29622"></i></div><b>${n}</b></div>`:''; }).join('') || '<p class="empty">Sin correctivos en el año.</p>';
   const subT = Q.map(x=>x.cerrado&&x.p?`T${x.q+1} ${Math.round(x.e/x.p*100)}%`:'').filter(Boolean).join(' · ');
   const pill = (a,l,on,at)=>`<button class="year-pill${on?' active':''}" ${at}>${l}</button>`;
-  host.innerHTML = `<div class="year-pills-wrap"><div class="year-pills">${years.map(y=>pill(0,y,y===aireRDYear,`data-aryear="${y}"`)).join('')}</div><div class="year-pills">${[['Año',0],['1.er sem.',1],['2.º sem.',2]].map(([l,v])=>pill(0,l,aireRDSem===v,`data-arsem="${v}"`)).join('')}</div></div>
+  host.innerHTML = `<div class="res-bar"><div class="he-switch res-vt">${[['Todo el año',0],['1.er semestre',1],['2.º semestre',2]].map(([l,v])=>`<button type="button" data-arsem="${v}"${aireRDSem===v?' class="active"':''}>${l}</button>`).join('')}</div><div class="res-sp"></div><div class="year-pills-wrap"><span class="year-pills-label">Año</span><div class="year-pills">${years.map(y=>pill(0,y,y===aireRDYear,`data-aryear="${y}"`)).join('')}</div></div></div>
   <div class="rd"><div class="rd-side"><div class="ps-kick">Aires acondicionados</div><div class="ps-big" style="margin-top:14px;">${S.pct===null?'—':S.pct+'%'}</div><div class="ps-bl">Cumplimiento preventivo ${aireRDYear}</div><div class="ps-bs" style="margin-top:12px;">${S.p?`<b>${S.e}</b> de <b>${S.p}</b> ejecutados`:'Sin periodos cerrados'}<br>${subT}</div><div class="rd-ord"><button class="v" data-arjump="1"><b>${cnt['Vencido']}</b><span>Vencidos</span></button><button data-arjump="2"><b>${danados}</b><span>Dañados</span></button></div></div>
   <div class="rd-main"><div class="rd-c"><h3>ESTADO DE LOS EQUIPOS</h3>${donut}</div><div class="rd-c"><h3>CUMPLIMIENTO POR TRIMESTRE</h3>${cols}</div><div class="rd-c"><h3>AL DÍA POR BLOQUE</h3>${blRows}</div><div class="rd-c"><h3>MÁS CORRECTIVOS ${aireRDYear}</h3>${top}</div></div></div>`;
   host.querySelectorAll('[data-aryear]').forEach(b=>b.onclick=()=>{aireRDYear=b.dataset.aryear;renderAireRD();renderAireCrono();});
@@ -10921,7 +10921,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-09-1201';
+const APP_VERSION = '2026-12-09-1203';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
