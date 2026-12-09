@@ -1066,6 +1066,8 @@
   .res-vt button.active .ic-svg{color:#F29622;}
   .res-sp{flex:1;}
   .res-etq{font-style:normal;}
+  .res-tit{font-size:13px;font-weight:600;color:var(--primary);padding:0 6px;}
+  .esp-top.res-bar{margin:6px 0 14px;}
   .res-bar .year-pills-wrap{margin:0;}
   #resYrSlot{display:flex;gap:10px;align-items:center;}
   .res-chip{font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;background:#FFF4E5;color:#B45309;}
@@ -2714,8 +2716,8 @@
   <button class="module-back" id="btnEspBackMant">← Seguimiento de Mantenimiento</button>
 
   <div id="espUnificado">
-    <div class="esp-top">
-      <div class="he-switch" id="espFiltro"><button class="active" data-espf="todo">Todo</button><button data-espf="Interna">Internas</button><button data-espf="Externa">Alquileres y cotizaciones</button></div>
+    <div class="esp-top res-bar">
+      <div class="he-switch res-vt" id="espFiltro"><button class="active" data-espf="todo">Todo</button><button data-espf="Interna">Internas</button><button data-espf="Externa">Alquileres y cotizaciones</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button class="ghost" id="btnEspCatalogo">Espacios y tarifas</button>
         <button class="ghost" id="btnExportarEspPDF">⬇ PDF del mes</button>
@@ -10921,7 +10923,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-09-1203';
+const APP_VERSION = '2026-12-09-1207';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -13065,7 +13067,7 @@ function renderRSResumen(){
   const m = new Array(12).fill(0); L.forEach(a=>{ const d=a.fechaActa; if(d) m[+d.slice(5,7)-1]++; });
   const mx = Math.max(1,...m), mh = new Date().getFullYear()+''===rsYear ? new Date().getMonth() : -1;
   const cols = `<div class="rd-col">${m.map((n,i)=>`<div class="${i===mh?'hoy':''}"><em>${n||''}</em><i style="height:${n/mx*78}%"></i>${AIRE_MES[i][0]}</div>`).join('')}</div>`;
-  host.innerHTML = `<div class="year-pills-wrap"><div class="year-pills">${years.map(y=>`<button class="year-pill${y===rsYear?' active':''}" data-rsy="${y}">${y}</button>`).join('')}</div></div>
+  host.innerHTML = `<div class="res-bar"><span class="res-tit">Actas de recibido</span><div class="res-sp"></div><div class="year-pills-wrap"><span class="year-pills-label">Año</span><div class="year-pills">${years.map(y=>`<button class="year-pill${y===rsYear?' active':''}" data-rsy="${y}">${y}</button>`).join('')}</div></div></div>
   <div class="rd"><div class="rd-side"><div class="ps-kick">Recibidos a satisfacción</div><div class="ps-big" style="margin-top:14px;">${L.length}</div><div class="ps-bl">Actas en ${rsYear}</div><div class="ps-bs" style="margin-top:12px;"><b>${fir}</b> firmadas · <b>${pen}</b> pendientes<br><b>${L.length-par}</b> completas · <b>${par}</b> parciales</div><div class="rd-ord"><button class="v" data-rsjump="sin"><b>${pen}</b><span>Sin firmar</span></button><button data-rsjump="parcial"><b>${par}</b><span>Parciales</span></button></div></div>
   <div class="rd-main"><div class="rd-c"><h3>FIRMADAS VS. PENDIENTES</h3>${donut}</div><div class="rd-c"><h3>ACTAS POR MES</h3>${cols}</div></div></div>`;
   host.querySelectorAll('[data-rsy]').forEach(b=>b.onclick=()=>{rsYear=b.dataset.rsy;renderRecibidos();});
