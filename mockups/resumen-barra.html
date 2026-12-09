@@ -1,0 +1,43 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet"><style>
+body{margin:0;background:#F3F6FB;font-family:Poppins,sans-serif;color:#011632;padding:24px;}
+h4{margin:0 0 8px;font-size:12px;letter-spacing:.06em;color:#64748B;text-transform:uppercase}
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #E3E8F2;border-radius:16px;padding:8px 10px;box-shadow:0 1px 3px rgba(1,22,50,.06);margin-bottom:10px}
+.vt{display:inline-flex;gap:4px;padding:4px;background:#EAF1FB;border-radius:12px}
+.vt button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font:500 14px Poppins;color:#64748B;display:inline-flex;gap:7px;align-items:center}
+.vt button.on{background:#011632;color:#fff}
+.vt button.on svg{color:#F29622}
+.sp{flex:1}
+.yr{display:inline-flex;align-items:center;gap:8px}
+.yr span{font-size:11px;font-weight:700;color:#64748B;letter-spacing:.06em}
+.yp{display:inline-flex;gap:2px;padding:3px;border:1px solid #E3E8F2;border-radius:10px}
+.yp b{font-weight:500;font-size:13px;padding:5px 11px;border-radius:7px;color:#475569}
+.yp b.on{background:#03459B;color:#fff}
+.yp b.sf{color:#94A3B8;font-size:12px}
+.chip{font-size:13px;padding:6px 12px;border-radius:10px;background:#FFF4E5;color:#B45309;font-weight:600}
+.ib{width:36px;height:36px;border:1px solid #E3E8F2;border-radius:10px;display:inline-grid;place-items:center;color:#03459B;background:#fff}
+.note{font-size:12px;color:#64748B;margin:0 0 26px}
+.ph{width:390px;background:#F3F6FB}
+.ph .bar{flex-direction:column;align-items:stretch;gap:8px}
+.ph .vt{display:flex}.ph .vt button{flex:1;justify-content:center;padding:8px 6px;font-size:12.5px}
+.ph .row{display:flex;gap:8px;align-items:center}.ph .yp{flex:1;overflow:auto}
+</style></head><body>
+<h4>Propuesta · una sola barra (1300 px)</h4>
+<div class="bar" style="width:1250px">
+ <div class="vt"><button class="on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Actividades</button><button><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan anual</button><button><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Proyección 2027-1</button></div>
+ <div class="sp"></div>
+ <div class="yr"><span>AÑO</span><div class="yp"><b>Todos</b><b>2027</b><b class="on">2026</b><b>2025</b><b class="sf">Sin fecha</b></div></div>
+ <div class="ib" title="Personalizar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
+</div>
+<p class="note">Vista a la izquierda, filtro de año a la derecha y «Personalizar» como botón de ícono, todo en la misma tarjeta. La pestaña activa va en azul marino con ícono naranja.</p>
+<h4>En Proyección el año no aplica: se cambia por el semestre</h4>
+<div class="bar" style="width:1250px">
+ <div class="vt"><button>Actividades</button><button>Plan anual</button><button class="on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Proyección 2027-1</button></div>
+ <div class="sp"></div><span class="chip">1.er semestre 2027 · basado en el plan 2026</span>
+</div>
+<p class="note"></p>
+<h4>Celular (390 px)</h4>
+<div class="ph"><div class="bar">
+ <div class="vt"><button class="on">Actividades</button><button>Plan anual</button><button>Proyección</button></div>
+ <div class="row"><div class="yp"><b>Todos</b><b>2027</b><b class="on">2026</b><b>2025</b><b class="sf">Sin fecha</b></div><div class="ib"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div></div>
+</div></div>
+</body></html>
