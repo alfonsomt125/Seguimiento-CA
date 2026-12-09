@@ -24,6 +24,7 @@ Los modales deben ir al nivel superior del HTML (antes del comentario `<!-- Moda
 Íconos de línea SVG al inicio del script principal: `ICONOS_SVG` (categorías), `ICONOS_UI` (resto), `iconoSvg(k,n)`. Los emojis que se pintan en pantalla se cambian solos por su ícono (`EMOJI_IC` + `iconizar` + `MutationObserver`); para un emoji nuevo basta agregarlo a `EMOJI_IC`. No aplica en `<option>`, campos de texto, PDF/impresión ni dentro de `[data-noic]`. Pestañas `nav.tabs` y tarjetas de módulos usan SVG en CSS (activa en naranja: `nav.tabs button.active.active::before`). Tipos de extintor: puntos de color `.dot-tipo`. Las páginas del celular (registro, confirmar, autorizar) tienen su propio `IC`/`ic(k,n)` (huella, ok, x) con los mismos trazos.
 
 ## Persistencia
+Diagnóstico de rendimiento: `DIAG` (descarga y tamaño por clave en `prefetch`, tiempos de `set`, tareas largas, GPU) y `diagTexto()`, visible en Configuración › Rendimiento con «Copiar diagnóstico».
 `storageAPI.get/set(key, JSON)`. Las claves nuevas se agregan a `CLAVES_A_MIGRAR` y se cargan en el loader (~línea 4700). `customConfirm(msg)` devuelve promesa (botón `#btnConfirmOk`).
 
 ## Inventario (módulo `inventario`)

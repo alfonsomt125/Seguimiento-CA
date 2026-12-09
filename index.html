@@ -4734,6 +4734,19 @@ const supabaseAPI = (function(){
       abriendo, no para uso diario; al volver a tener Supabase disponible,
       esos datos NO se sincronizan solos (por eso es solo un respaldo de
       emergencia, no el almacenamiento principal). */
+/* Diagnóstico de rendimiento (Configuración › Rendimiento): se mide en el equipo del usuario. */
+const DIAG = {descarga:null, claves:[], guardados:[], arranque:null, lentas:{n:0, ms:0, max:0}};
+try{ new PerformanceObserver(l=>l.getEntries().forEach(e=>{ DIAG.lentas.n++; DIAG.lentas.ms += e.duration; DIAG.lentas.max = Math.max(DIAG.lentas.max, e.duration); })).observe({type:'longtask', buffered:true}); }catch(e){}
+function diagTexto(){
+  const mb = n=>(n/1048576).toFixed(2)+' MB', sg = ms=>ms==null?'—':(ms/1000).toFixed(1)+' s';
+  let gpu = '—'; try{ const gl = document.createElement('canvas').getContext('webgl'); const x = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl ? (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'WebGL activo') : 'Sin WebGL'; }catch(e){}
+  const tot = DIAG.claves.reduce((t,k)=>t+k[1],0), top = DIAG.claves.slice().sort((a,b)=>b[1]-a[1]).slice(0,8);
+  return ['Versión '+APP_VERSION, 'Arranque: '+sg(DIAG.arranque)+' · descarga de datos: '+sg(DIAG.descarga)+' · total '+mb(tot)+' en '+DIAG.claves.length+' filas',
+    'Más pesadas: '+top.map(k=>k[0]+' '+mb(k[1])).join(', '),
+    'Últimos guardados: '+(DIAG.guardados.map(g=>g[0]+' '+mb(g[1])+' '+sg(g[2])).join(', ')||'—'),
+    'Bloqueos (>50 ms): '+DIAG.lentas.n+' · total '+sg(DIAG.lentas.ms)+' · el mayor '+sg(DIAG.lentas.max),
+    'Gráficos: '+gpu, 'Equipo: '+(navigator.hardwareConcurrency||'?')+' núcleos · '+(navigator.deviceMemory?navigator.deviceMemory+' GB':'? GB')+' · '+(navigator.userAgent.match(/(Windows[^;)]*|Mac OS X[^;)]*|Android[^;)]*|Linux)/)||[''])[0]+' · '+(navigator.userAgent.match(/Chrome\/[\d]+/)||[''])[0]].join('\n');
+}
 const storageAPI = (function(){
   if(supabaseAPI){
     /* Caché de arranque: una sola consulta trae todas las claves (antes eran ~40 viajes
@@ -4743,8 +4756,10 @@ const storageAPI = (function(){
     return {
       async prefetch(){
         try{
+          const t0 = performance.now();
           const { data, error } = await supabaseAPI.from(TABLA_STORAGE).select('key,value').not('key','like','firmaEntrega_%').not('key','like','confirma_%').not('key','like','cambio_%');
-          if(!error && data){ cache = {}; data.forEach(r=>{ cache[r.key] = r.value; }); }
+          if(!error && data){ cache = {}; data.forEach(r=>{ cache[r.key] = r.value; });
+            DIAG.descarga = performance.now()-t0; DIAG.claves = data.map(r=>[r.key, typeof r.value==='string' ? r.value.length : JSON.stringify(r.value||'').length]); }
         }catch(e){ cache = null; }
       },
       clearCache(){ cache = null; },
@@ -4773,8 +4788,10 @@ const storageAPI = (function(){
       },
       async set(key, value){
         if(cargaFallida) throw new Error('Guardado bloqueado: no se pudieron cargar todos los datos');
+        const tg = performance.now();
         const { error } = await supabaseAPI.from(TABLA_STORAGE)
           .upsert({key, value, updated_at: new Date().toISOString()}, {onConflict:'key'});
+        DIAG.guardados.unshift([key, (value||'').length, performance.now()-tg]); DIAG.guardados.length = Math.min(DIAG.guardados.length, 8);
         if(error) throw error;
         if(cache) cache[key] = value;
         return {key, value};
@@ -10926,7 +10943,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-09-1210';
+const APP_VERSION = '2026-12-09-1616';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
@@ -17094,7 +17111,11 @@ function cfgRender(){
       <button class="cf-btn" id="cfImp">⬆ Restaurar desde una copia…</button>
       <input type="file" id="cfFile" accept=".json" style="display:none">
       <button class="cf-btn" id="cfRes">↺ Restablecer esta configuración</button>
-      <button class="cf-btn r" id="cfOut">Cerrar sesión</button></details>`;
+      <button class="cf-btn r" id="cfOut">Cerrar sesión</button></details>
+    <details><summary>Rendimiento</summary>
+      <pre id="cfDiag" style="white-space:pre-wrap;font:11.5px/1.5 Poppins,sans-serif;color:var(--navy);background:#F3F6FB;border-radius:10px;padding:10px;margin:0 0 8px;">${esc(diagTexto())}</pre>
+      <button class="cf-btn" id="cfDiagCp">Copiar diagnóstico</button></details>`;
+  const dcp = document.getElementById('cfDiagCp'); if(dcp) dcp.onclick = ()=>{ const t = diagTexto(); document.getElementById('cfDiag').textContent = t; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>showToast('Diagnóstico copiado. Pégalo en el chat.')).catch(()=>showToast('Selecciona el texto y cópialo.')); };
   bd.querySelectorAll('details').forEach((d,i)=>{ d.open = cfgOpen.includes(i); });
 }
 function cfgAbrir(on){ if(!on) cfgOpen = cfgOpen;
@@ -17303,6 +17324,7 @@ async function init(){
   renderAiresAll();
 
   document.getElementById('loadingScreen').style.display='none';
+  DIAG.arranque = performance.now();
   if(storageAPI.clearCache) storageAPI.clearCache();
   sincronizarConfirmaciones();
   document.getElementById('app').style.display='block';
