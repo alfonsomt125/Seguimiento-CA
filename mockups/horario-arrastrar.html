@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Propuesta: horario arrastrando</title>
+<style>
+body{font-family:Poppins,Arial,sans-serif;background:#eef1f6;margin:0;padding:24px;color:#011632;}
+.panel{background:#fff;border-radius:18px;padding:20px 22px;max-width:1240px;box-shadow:0 2px 10px #01163212;}
+h2{margin:0;font-size:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.btn{border:1px solid #d6dbe4;background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;color:#011632}
+.btn.p{background:#03459B;color:#fff;border-color:#03459B}
+.btn.o{background:#F29622;color:#fff;border-color:#F29622}
+.pal{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#f6f8fb;border-radius:14px;padding:10px 12px;margin:6px 0 12px;position:sticky;top:0}
+.pal b.t{font-size:12px;color:#5b6577;font-weight:600;margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:600;cursor:grab;border:2px solid transparent;background:#fff;box-shadow:0 1px 3px #01163218}
+.chip small{font-weight:400;color:#5b6577}
+.chip i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.chip.sel{border-color:#F29622;box-shadow:0 0 0 3px #F2962233}
+.sep{width:1px;height:26px;background:#d6dbe4;margin:0 4px}
+table{border-collapse:separate;border-spacing:2px;font-size:12px;text-align:center}
+th{font-weight:500;color:#5b6577}
+td.n{text-align:left;font-weight:600;padding-right:8px;white-space:nowrap}
+td.c{width:30px;height:30px;border-radius:7px;background:#f3f5f8}
+.fest{color:#c0392b}
+.H2.H2.H2{background:#cfe0f5}.H3.H3.H3{background:#d8f0d2}.H5.H5.H5{background:#e3d7f3}.H4.H4.H4{background:#cdeefa}.H1.H1.H1{background:#fde9b8}.H7.H7.H7{background:#e6e6e6}
+.V.V.V{background:#fff1d6;color:#b26b00}.I.I.I{background:#fde2e2;color:#b03030}.D.D.D{background:#e4e8ef;color:#5b6577}
+.g{opacity:.38;outline:1px dashed #03459B;outline-offset:-2px}
+.paint{outline:2px solid #F29622;outline-offset:-2px}
+.acc{font-size:11px;padding:3px 8px;border-radius:8px;border:1px solid #03459B;color:#03459B;background:#fff;white-space:nowrap}
+.note{font-size:12px;color:#5b6577;margin:4px 0 0}
+.ann{position:relative}
+.tag{display:inline-block;background:#011632;color:#fff;border-radius:999px;font-size:11px;padding:2px 8px;margin-left:6px}
+.leg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.leg div{background:#f6f8fb;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.leg b{color:#03459B}
+.cursor{position:absolute;pointer-events:none;font-size:12px;background:#F29622;color:#fff;border-radius:8px;padding:4px 8px;box-shadow:0 4px 10px #0003}
+</style></head><body>
+<div class="panel">
+  <div class="top"><h2>Horario de Logística · enero 2027</h2>
+    <div style="display:flex;gap:8px"><button class="btn">↶ Deshacer</button><button class="btn p">✓ Aceptar todas las sugerencias</button><button class="btn">Crear horario de enero</button><button class="btn">⬇ PDF</button></div></div>
+
+  <div class="pal">
+    <b class="t">Arrastra o elige y pinta:</b>
+    <span class="chip"><i class="H2"></i>Tarde <small>11–21 · 06–14 fin de semana</small></span>
+    <span class="chip sel"><i class="H5"></i>Noche <small>21–07 / 21–06</small></span>
+    <span class="chip"><i class="H1"></i>H1 <small>06:10–15:34</small></span>
+    <span class="chip"><i class="H7"></i>H7 <small>06:10–14:00</small></span>
+    <span class="sep"></span>
+    <span class="chip"><i class="D"></i>Descanso / compensatorio</span>
+    <span class="chip"><i class="V"></i>Vacaciones</span>
+    <span class="chip"><i class="I"></i>Incapacidad</span>
+    <span class="chip"><i style="background:#e8eefc"></i>Permiso rem.</span>
+    <span class="chip"><i style="background:#f1f1f1"></i>Permiso no rem.</span>
+    <span class="sep"></span>
+    <span class="chip">🧽 Borrar</span>
+  </div>
+
+  <table>
+    <tr><th></th>
+      <th>V<br>1</th><th>S<br>2</th><th>D<br>3</th><th>L<br>4</th><th>M<br>5</th><th>X<br>6</th><th>J<br>7</th><th>V<br>8</th><th>S<br>9</th><th>D<br>10</th><th class="fest">L<br>11</th><th>M<br>12</th><th>X<br>13</th><th>J<br>14</th><th>V<br>15</th><th>S<br>16</th><th>D<br>17</th><th>L<br>18</th><th></th></tr>
+    <tr><td class="n">Milton A.</td>
+      <td class="c H2">7.5</td><td class="c H2">7.5</td>
+      <td class="c H5 g">9</td><td class="c H5 g">9</td><td class="c D g"></td><td class="c D g"></td><td class="c H2 g">9</td><td class="c H2 g">9</td><td class="c H5 g">9</td><td class="c H5 g">9</td><td class="c D g"></td><td class="c D g"></td><td class="c H2 g">9</td><td class="c H2 g">9</td><td class="c H5 g">9</td><td class="c H5 g">9</td><td class="c D g"></td><td class="c D g"></td>
+      <td><button class="acc">✓ Aceptar</button></td></tr>
+    <tr><td class="n">Miguel M.</td>
+      <td class="c H5">9</td><td class="c H5 paint">9</td><td class="c paint"></td><td class="c paint"></td>
+      <td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td><td class="c"></td>
+      <td class="ann"><span class="cursor" style="left:-470px;top:-4px">Noche ▸ arrastrando 2–4 ene</span></td></tr>
+    <tr><td class="n">Manuel H.</td>
+      <td class="c V">Vac</td><td class="c V">Vac</td><td class="c"></td><td class="c V">Vac</td><td class="c V">Vac</td>
+      <td class="c H5 g">9</td><td class="c D g"></td><td class="c D g"></td><td class="c H2 g">7.5</td><td class="c H2 g">7.5</td><td class="c H5 g">9</td><td class="c H5 g">9</td><td class="c D g"></td><td class="c D g"></td><td class="c H2 g">9</td><td class="c H2 g">9</td><td class="c H5 g">9</td><td class="c H5 g">9</td>
+      <td><button class="acc">✓ Aceptar</button></td></tr>
+    <tr><td class="n">Carmenza S.</td>
+      <td class="c H1">8.4</td>
+      <td class="c D g"></td><td class="c D g"></td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c D g"></td><td class="c D g"></td><td class="c D g"></td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c H1 g">8.4</td><td class="c D g"></td><td class="c D g"></td><td class="c H1 g">8.4</td>
+      <td><button class="acc">✓ Aceptar</button></td></tr>
+  </table>
+  <p class="note">Los cuadros sólidos son lo que pusiste; los transparentes con borde punteado son la <b>sugerencia</b> (todavía no se guardan). El 11 es festivo: Carmenza descansa y la tarde de los rotativos pasa a 06:00–14:00.</p>
+
+  <div class="leg">
+    <div><b>1. Arrastrar y pintar</b><br>Arrastra un cuadro de la paleta a una celda, o elige uno (queda en naranja) y desliza sobre varias celdas de la fila para pintar varios días seguidos. Funciona con mouse y con el dedo en la tableta. «Borrar» deja el día vacío. Tocar una celda sigue abriendo la ventana actual para casos especiales.</div>
+    <div><b>2. Predicción al poner 1, 2 o 3 días</b><br>Con lo que pongas al inicio, la app completa el resto del mes en transparente siguiendo la lógica: rotativos 2 tardes, 2 noches, 2 descansos; tarde 11–21 en día hábil y 06–14 en fin de semana o festivo; noche hasta 07:00 si amanece en día de clases y hasta 06:00 si no; L-V con descanso en festivos; vacaciones e incapacidades pausan la secuencia; nada después del retiro.<br>Con 1 solo día usa el final del mes anterior para saber si es la 1.ª o la 2.ª tarde.</div>
+    <div><b>3. Aceptar o corregir</b><br>«✓ Aceptar» guarda la sugerencia de esa persona; «Aceptar todas» la de todos. Si pintas encima de una sugerencia, se recalcula desde ese día. «Deshacer» revierte el último cambio. Lo aceptado alimenta horas extra y liquidación como ahora.</div>
+  </div>
+</div>
+</body></html>
