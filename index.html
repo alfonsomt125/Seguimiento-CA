@@ -705,6 +705,7 @@
   .hor-chip small{font-weight:400;color:var(--gray);}
   .hor-chip i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid #0002;}
   .hor-chip.sel{border-color:#F29622;box-shadow:0 0 0 3px #F2962233;}
+  .hor-chip{touch-action:none;user-select:none;-webkit-user-select:none;}
   #horGrid.pintando td[data-horcelda]{touch-action:none;cursor:crosshair;}
   #horGrid td.hor-pinta{outline:2px solid #F29622;outline-offset:-2px;}
   .hor-nav input{width:auto;font-weight:600;text-align:center;}
@@ -11118,7 +11119,7 @@ document.getElementById('btnHorGuardar').addEventListener('click', async ()=>{
 let horPincel = null, horSugActual = {}, horUndo = [], horPinta = null;
 function horPaletaHTML(mes){
   const cat = horCatalogo(mes), log = horArea==='logistica';
-  const chip = (k, color, nom, sub)=>`<button type="button" class="hor-chip${horPincel===k?' sel':''}" draggable="true" data-horchip="${esc(k)}"><i style="background:${color};"></i>${esc(nom)}${sub?` <small>${esc(sub)}</small>`:''}</button>`;
+  const chip = (k, color, nom, sub)=>`<button type="button" class="hor-chip${horPincel===k?' sel':''}" data-horchip="${esc(k)}"><i style="background:${color};"></i>${esc(nom)}${sub?` <small>${esc(sub)}</small>`:''}</button>`;
   const rotT = log && cat.find(x=>x[1]==='11:00'), rotN = log && cat.find(x=>x[1]>='20:00');
   let h = '<span class="t">Arrastra o elige y pinta:</span>';
   if(rotT) h += chip('r:T', rotT[6], 'Tarde', '11–21 · 06–14 fin de semana');
@@ -11156,15 +11157,17 @@ async function horAceptarSug(pids){
 }
 document.getElementById('horPaleta').addEventListener('click', e=>{
   const b = e.target.closest('[data-horchip]'); if(!b) return;
+  if(horArrSoltado){ horArrSoltado = false; return; } // venía de arrastrar, no es un clic
   horPincel = horPincel===b.dataset.horchip ? null : b.dataset.horchip; renderHorarios();
 });
-document.getElementById('horPaleta').addEventListener('dragstart', e=>{ const b = e.target.closest('[data-horchip]'); if(b) e.dataTransfer.setData('text/plain', 'horchip:'+b.dataset.horchip); });
-const horGridEl = document.getElementById('horGrid');
-horGridEl.addEventListener('dragover', e=>{ if(e.target.closest('td[data-horcelda]')) e.preventDefault(); });
-horGridEl.addEventListener('drop', e=>{
-  const td = e.target.closest('td[data-horcelda]'), d = e.dataTransfer.getData('text/plain'); if(!td || !d.startsWith('horchip:')) return;
-  e.preventDefault(); const [pid, f] = td.dataset.horcelda.split('|'); horAplicar(pid, [f], d.slice(8));
+// Arrastrar un cuadro con mouse o dedo (pointer events, sirve en tableta): se aplica al día donde se suelta.
+// Para varios días seguidos: tocar el cuadro (queda elegido) y deslizar sobre la fila.
+let horArr = null, horArrSoltado = false;
+document.getElementById('horPaleta').addEventListener('pointerdown', e=>{
+  const b = e.target.closest('[data-horchip]'); if(!b || e.button>0) return;
+  horArr = {k:b.dataset.horchip, x:e.clientX, y:e.clientY, el:null, txt:b.innerText};
 });
+const horGridEl = document.getElementById('horGrid');
 horGridEl.addEventListener('click', e=>{ const b = e.target.closest('[data-horsugok]'); if(b) horAceptarSug([b.dataset.horsugok]); });
 // Pintar deslizando (mouse o dedo): del día donde se empieza al día donde se suelta, en la misma fila.
 horGridEl.addEventListener('pointerdown', e=>{
@@ -11172,15 +11175,32 @@ horGridEl.addEventListener('pointerdown', e=>{
   e.preventDefault(); const [pid, f] = td.dataset.horcelda.split('|'); horPinta = {pid, desde:f, hasta:f}; horMarcarPinta();
 });
 document.addEventListener('pointermove', e=>{
+  if(horArr){
+    if(!horArr.el){ if(Math.hypot(e.clientX-horArr.x, e.clientY-horArr.y) < 6) return;
+      horArr.el = document.createElement('div'); horArr.el.textContent = horArr.txt.split('\n')[0];
+      horArr.el.style.cssText = 'position:fixed;z-index:9999;pointer-events:none;background:#F29622;color:#fff;border-radius:8px;padding:4px 10px;font:600 12px Poppins,sans-serif;box-shadow:0 4px 12px #0003;';
+      document.body.appendChild(horArr.el); }
+    horArr.el.style.left = (e.clientX+12)+'px'; horArr.el.style.top = (e.clientY+12)+'px';
+    const el = document.elementFromPoint(e.clientX, e.clientY), td = el && el.closest && el.closest('#horGrid td[data-horcelda]');
+    if(td){ const [pid, f] = td.dataset.horcelda.split('|');
+      horPinta = {pid, desde:f, hasta:f, k:horArr.k}; horMarcarPinta(); } // se aplica al día donde se suelta
+    else if(horPinta && horPinta.k){ horPinta = null; horGridEl.querySelectorAll('.hor-pinta').forEach(x=>x.classList.remove('hor-pinta')); }
+    e.preventDefault(); return;
+  }
   if(!horPinta) return;
   const el = document.elementFromPoint(e.clientX, e.clientY), td = el && el.closest && el.closest('#horGrid td[data-horcelda]'); if(!td) return;
   const [pid, f] = td.dataset.horcelda.split('|'); if(pid===horPinta.pid && f!==horPinta.hasta){ horPinta.hasta = f; horMarcarPinta(); }
 });
-document.addEventListener('pointerup', ()=>{
-  if(!horPinta) return; const {pid, desde, hasta} = horPinta; horPinta = null;
+function horFinArrastre(cancelar){
+  const arr = horArr; horArr = null; if(arr && arr.el){ arr.el.remove(); horArrSoltado = true; }
+  if(!horPinta) return; const {pid, desde, hasta, k} = horPinta; horPinta = null;
+  horGridEl.querySelectorAll('.hor-pinta').forEach(x=>x.classList.remove('hor-pinta'));
+  if(cancelar || (arr && !arr.el)) return;
   const [a, z] = desde<=hasta ? [desde, hasta] : [hasta, desde], fs = []; for(let f=a; f<=z; f=sumaDias(f,1)) fs.push(f);
-  horAplicar(pid, fs, horPincel);
-});
+  horAplicar(pid, fs, k || horPincel);
+}
+document.addEventListener('pointerup', ()=>horFinArrastre(false));
+document.addEventListener('pointercancel', ()=>horFinArrastre(true));
 function horMarcarPinta(){
   const {pid, desde, hasta} = horPinta, [a, z] = desde<=hasta ? [desde, hasta] : [hasta, desde];
   horGridEl.querySelectorAll('td[data-horcelda]').forEach(td=>{ const [p, f] = td.dataset.horcelda.split('|'); td.classList.toggle('hor-pinta', p===pid && f>=a && f<=z); });
@@ -11368,7 +11388,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-2132';
+const APP_VERSION = '2026-12-12-2218';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
