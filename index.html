@@ -10222,6 +10222,17 @@ function logMesParaCrear(){ const ms = logData.turnos.filter(t=>!t.marca).map(t=
    - Tarde: día hábil (L-V sin festivo) 11:00–21:00; sábado, domingo o festivo 06:00–14:00.
    - Noche: si amanece en día de clases (L-V sin festivo y fuera de `logData.sinClases`) sale a las 07:00 (apoya en el
      portón de 6 a 7); si amanece sábado, domingo, festivo o día sin clases, a las 06:00. */
+/* Personas que se muestran en un mes: las que tienen turnos ese mes (y las recién agregadas, sin ningún turno).
+   Si el mes aún no tiene turnos, las del mes anterior, para poder programarlo. */
+function logPersonasMes(mes){
+  // Un mes solo con vacaciones/permisos cuenta si la persona trabajó el mes anterior o el siguiente.
+  const real = m=>new Set(logData.turnos.filter(t=>!t.marca && t.fecha.slice(0,7)===m).map(t=>t.personaId));
+  const con = m=>{ const r = real(m), cerca = new Set([...real(logMesMas(m,-1)), ...real(logMesMas(m,1))]);
+    logData.turnos.forEach(t=>{ if(t.marca && t.fecha.slice(0,7)===m && cerca.has(t.personaId)) r.add(t.personaId); }); return r; };
+  const conAlguno = new Set(logData.turnos.map(t=>t.personaId));
+  let ids = con(mes); if(!ids.size) ids = con(logMesMas(mes,-1));
+  return logData.personal.filter(p=>ids.has(p.id) || !conAlguno.has(p.id));
+}
 function logDiaHabil(f){ const w = new Date(f+'T12:00').getDay(); return w>=1 && w<=5 && !LOG_FESTIVOS_2026[f]; }
 function logSinClases(f){ return (logData.sinClases||[]).find(r=>f>=r.desde && f<=r.hasta) || null; }
 function logDiaClases(f){ return logDiaHabil(f) && !logSinClases(f); }
@@ -10559,7 +10570,8 @@ function renderLogisticaHE(){
   bA.style.display = mCrear ? '' : 'none'; if(mCrear){ bA.innerHTML = iconoSvg('calendario',15)+' Crear horario de '+nomMes(mCrear); bA.dataset.mes = mCrear; }
   const nAuto = logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===mes).length;
   bD.style.display = nAuto ? '' : 'none'; bD.textContent = 'Borrar horario automático de '+nomMes(mes)+' ('+nAuto+')'; bD.dataset.mes = mes;
-  document.getElementById('heLogPersonal').innerHTML = logData.personal.map(p=>
+  const persMes = logPersonasMes(mes);
+  document.getElementById('heLogPersonal').innerHTML = persMes.map(p=>
     `<span class="pill" style="padding:4px 10px;">${esc(p.nombre)} <button class="ghost" data-logdelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
   const filas = [];
   logData.personal.forEach(p=>logCalcularSemanas(p.id, mes).forEach(w=>filas.push(w)));
@@ -10586,7 +10598,7 @@ function renderLogisticaHE(){
   g += '</tr><tr>';
   for(let d=1; d<=nd; d++){ const fe = LOG_FESTIVOS_2026[mes+'-'+String(d).padStart(2,'0')]; g += `<th style="padding:3px 2px;${fe?'background:#FDE2E2;color:#B3261E;':''}" title="${fe?esc(fe):''}">${d}</th>`; }
   g += '</tr></thead><tbody>';
-  logData.personal.forEach(p=>{
+  persMes.forEach(p=>{
     g += `<tr><td style="text-align:left;font-weight:600;white-space:nowrap;">${esc(p.nombre)}</td>`;
     for(let d=1; d<=nd; d++){
       const f = mes+'-'+String(d).padStart(2,'0');
@@ -10624,7 +10636,7 @@ function renderLogisticaHE(){
   }));
   renderLogLiquidacion();
   // horas laboradas según la norma (por turnos del mes)
-  const filasN = logData.personal.map(p=>{
+  const filasN = persMes.map(p=>{
     const dets = logCalcularSemanas(p.id, mes).flatMap(w=>w.detalle).filter(x=>x.mes===mes);
     const o = {ordinaria:0,nocturna:0,dominical:0,nocturnaDominical:0}, e = {...o}; let valor = 0, vExt = 0, vRec = 0;
     dets.forEach(x=>{ Object.keys(o).forEach(k=>{ o[k]+=x.ord[k]; e[k]+=x.ext[k]; vExt+=x.ve[k]; vRec+=x.vo[k]; }); valor += x.valor; });
@@ -11058,7 +11070,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-1638';
+const APP_VERSION = '2026-12-12-1647';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
