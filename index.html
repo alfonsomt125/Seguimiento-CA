@@ -2034,6 +2034,8 @@
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
         <h2 style="margin:0;" id="horTitulo">Horario del personal</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="ghost" id="btnHorAutoDel" style="display:none;"></button>
+          <button class="primary" id="btnHorAuto" style="display:none;" title="Crea el horario del mes siguiente con la misma secuencia del mes anterior para cada persona"></button>
           <button class="ghost" id="btnHorPersona">+ Persona</button>
           <button class="ghost" id="btnHorPdf">⬇ PDF</button>
           <details class="cfg-menu" id="horCfgMenu">
@@ -2051,6 +2053,7 @@
       <details class="hor-personal"><summary>Personal del horario</summary><div id="horPersonal" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div></details>
       <div class="table-wrap"><table id="horGrid" class="hor-t" style="font-size:12px;text-align:center;"></table></div>
       <div id="horLeyenda" class="hor-ley"></div>
+      <details id="horSinClases" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px;display:none;"></details>
     </div>
   </div>
   <div class="modal-bg" id="horModalBg"><div class="modal" style="max-width:460px;">
@@ -2293,19 +2296,6 @@
     <div class="field" style="margin-top:12px;"><label>Turno (catálogo del mes)</label><select id="heLogTurno"></select></div>
     <p class="hint" id="heLogInfo" style="margin:8px 0 0;"></p>
     <div class="modal-actions"><button class="ghost" id="btnLogCancelar">Cancelar</button><button class="primary" id="btnLogGuardar">Guardar</button></div>
-  </div></div>
-  <div class="modal-bg" id="heLogPersonaModalBg"><div class="modal" style="max-width:380px;">
-    <h2 id="heLogPTit">Agregar persona a Logística</h2>
-    <div class="field"><label>Nombre</label><input type="text" id="heLogPNombre"></div>
-    <div class="field" style="margin-top:12px;"><label>Salario mensual (opcional, si no usa el mínimo 2026)</label><input type="number" id="heLogPSalario" min="0" step="1000"></div>
-    <div class="field" style="margin-top:12px;"><label>Último día en Logística (opcional)</label><input type="date" id="heLogPRetiro"><p class="hint" style="margin:4px 0 0;">Desde el día siguiente no se le programan turnos automáticos y deja de aparecer en el cronograma.</p></div>
-    <div id="heLogPVacWrap" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px;">
-      <label style="font-weight:600;font-size:13px;">Vacaciones, incapacidades y permisos</label>
-      <div id="heLogPVacLista" style="margin:6px 0;"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;"><div class="field" style="margin:0;"><label>Tipo</label><select id="heLogPVacTipo"><option value="Vacaciones">Vacaciones</option><option value="Incapacidad">Incapacidad</option><option value="Permiso remunerado">Permiso remunerado</option><option value="Permiso no remunerado">Permiso no remunerado</option></select></div><div class="field" style="margin:0;"><label>Desde</label><input type="date" id="heLogPVacDesde"></div><div class="field" style="margin:0;"><label>Hasta</label><input type="date" id="heLogPVacHasta"></div><button class="ghost" id="heLogPVacAdd" type="button">Agregar</button></div>
-      <p class="hint" style="margin:6px 0 0;">Se marcan en el cronograma y en el horario exportado. En la liquidación, vacaciones, incapacidades y permisos remunerados cuentan como día laborado (7 h en la semana); el permiso no remunerado no cuenta ni se paga.</p>
-    </div>
-    <div class="modal-actions"><button class="ghost" id="btnLogPCancelar">Cancelar</button><button class="primary" id="btnLogPGuardar">Guardar</button></div>
   </div></div>
 
   <div id="heVistas">
@@ -2831,6 +2821,19 @@
     <div class="modal-actions"><button class="ghost" id="btnCuadreLateX">Cancelar</button><button class="primary" id="btnCuadreLateOk">Registrar</button></div>
   </div></div>
 
+  <div class="modal-bg" id="heLogPersonaModalBg"><div class="modal" style="max-width:380px;">
+    <h2 id="heLogPTit">Agregar persona a Logística</h2>
+    <div class="field"><label>Nombre</label><input type="text" id="heLogPNombre"></div>
+    <div class="field" style="margin-top:12px;"><label>Salario mensual (opcional, si no usa el mínimo 2026)</label><input type="number" id="heLogPSalario" min="0" step="1000"></div>
+    <div class="field" style="margin-top:12px;"><label>Último día en Logística (opcional)</label><input type="date" id="heLogPRetiro"><p class="hint" style="margin:4px 0 0;">Desde el día siguiente no se le programan turnos automáticos y deja de aparecer en el cronograma.</p></div>
+    <div id="heLogPVacWrap" style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px;">
+      <label style="font-weight:600;font-size:13px;">Vacaciones, incapacidades y permisos</label>
+      <div id="heLogPVacLista" style="margin:6px 0;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;"><div class="field" style="margin:0;"><label>Tipo</label><select id="heLogPVacTipo"><option value="Vacaciones">Vacaciones</option><option value="Incapacidad">Incapacidad</option><option value="Permiso remunerado">Permiso remunerado</option><option value="Permiso no remunerado">Permiso no remunerado</option></select></div><div class="field" style="margin:0;"><label>Desde</label><input type="date" id="heLogPVacDesde"></div><div class="field" style="margin:0;"><label>Hasta</label><input type="date" id="heLogPVacHasta"></div><button class="ghost" id="heLogPVacAdd" type="button">Agregar</button></div>
+      <p class="hint" style="margin:6px 0 0;">Se marcan en el cronograma y en el horario exportado. En la liquidación, vacaciones, incapacidades y permisos remunerados cuentan como día laborado (7 h en la semana); el permiso no remunerado no cuenta ni se paga.</p>
+    </div>
+    <div class="modal-actions"><button class="ghost" id="btnLogPCancelar">Cancelar</button><button class="primary" id="btnLogPGuardar">Guardar</button></div>
+  </div></div>
 <!-- Modal: nueva/editar reserva de espacio -->
 <div class="modal-bg" id="espCatModalBg">
   <div class="modal" style="max-width:560px;">
@@ -10652,21 +10655,7 @@ function renderLogisticaHE(){
   });
   document.getElementById('heLogGrid').innerHTML = g + '</tbody>';
   document.getElementById('heLogLeyenda').innerHTML = cat.map(c=>`<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:14px;height:14px;border-radius:4px;background:${c[6]}55;border:1px solid ${c[6]};display:inline-block;"></span><b>${c[0]}</b> ${c[1]}–${c[2]} ${esc(c[4])}</span>`).join('') + '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:14px;height:14px;border-radius:3px;background:#E5E7EB;border:1px solid #0002;display:inline-block;"></span>Vacaciones / incapacidad / apoyo / permiso</span>' + logFestivosMes(mes);
-  const SC = logData.sinClases || [], fC = f=>fmtDate(f), scDet = document.getElementById('heLogSinClases'), scAbierto = scDet.open;
-  scDet.innerHTML = `<summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--navy);">Días sin clases · ${SC.length} periodo${SC.length===1?'':'s'}</summary>
-    <p class="hint" style="margin:8px 0;">En estos días no se apoya el portón de 6 a 7: el turno de noche que amanece en ellos sale a las 6:00. La tarde sigue de 11:00 a 21:00 de lunes a viernes. Se marcan en azul claro en el cronograma y los usa «Crear horario».</p>
-    ${SC.map((r,i)=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line);"><b style="min-width:190px;">${fC(r.desde)} – ${fC(r.hasta)}</b><span style="flex:1;">${esc(r.nombre||'')}</span><button class="ghost danger" data-logscdel="${i}" style="padding:2px 8px;">Quitar</button></div>`).join('')}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;"><div class="field" style="margin:0;"><label>Desde</label><input type="date" id="heLogScDesde"></div><div class="field" style="margin:0;"><label>Hasta</label><input type="date" id="heLogScHasta"></div><div class="field" style="margin:0;flex:1;min-width:160px;"><label>Motivo</label><input type="text" id="heLogScNombre" placeholder="Ej: Vacaciones de mitad de año"></div><button class="ghost" id="heLogScAdd">Agregar</button></div>`;
-  scDet.open = scAbierto;
-  document.querySelectorAll('[data-logscdel]').forEach(b=>b.addEventListener('click', async ()=>{
-    const r = logData.sinClases[+b.dataset.logscdel]; if(!r || !await customConfirm('¿Quitar el periodo sin clases '+fC(r.desde)+' – '+fC(r.hasta)+'?')) return;
-    logData.sinClases.splice(+b.dataset.logscdel,1); await saveLogisticaHE(); renderLogisticaHE(); }));
-  document.getElementById('heLogScAdd').addEventListener('click', async ()=>{
-    const d = document.getElementById('heLogScDesde').value, h = document.getElementById('heLogScHasta').value || d;
-    if(!d || h<d){ showToast('Elige la fecha de inicio y de fin.'); return; }
-    (logData.sinClases = logData.sinClases || []).push({desde:d, hasta:h, nombre:document.getElementById('heLogScNombre').value.trim()});
-    logData.sinClases.sort((a,b)=>a.desde.localeCompare(b.desde)); await saveLogisticaHE(); renderLogisticaHE();
-  });
+  logPintarSinClases(document.getElementById('heLogSinClases'));
   document.querySelectorAll('[data-logcelda]').forEach(td=>td.addEventListener('click', ()=>{
     const [pid, f] = td.dataset.logcelda.split('|');
     document.getElementById('btnLogTurnos').click();
@@ -10706,6 +10695,25 @@ function renderLogisticaHE(){
     await saveLogisticaHE(); renderLogisticaHE();
   }));
 }
+function logPintarSinClases(scDet){
+  const SC = logData.sinClases || [], fC = f=>fmtDate(f), scAbierto = scDet.open;
+  scDet.innerHTML = `<summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--navy);">Días sin clases · ${SC.length} periodo${SC.length===1?'':'s'}</summary>
+    <p class="hint" style="margin:8px 0;">En estos días no se apoya el portón de 6 a 7: el turno de noche que amanece en ellos sale a las 6:00. La tarde sigue de 11:00 a 21:00 de lunes a viernes. Se marcan en azul claro en el cronograma y los usa «Crear horario».</p>
+    ${SC.map((r,i)=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line);"><b style="min-width:190px;">${fC(r.desde)} – ${fC(r.hasta)}</b><span style="flex:1;">${esc(r.nombre||'')}</span><button class="ghost danger" data-logscdel="${i}" style="padding:2px 8px;">Quitar</button></div>`).join('')}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;"><div class="field" style="margin:0;"><label>Desde</label><input type="date" data-sc="desde"></div><div class="field" style="margin:0;"><label>Hasta</label><input type="date" data-sc="hasta"></div><div class="field" style="margin:0;flex:1;min-width:160px;"><label>Motivo</label><input type="text" data-sc="nombre" placeholder="Ej: Vacaciones de mitad de año"></div><button class="ghost" data-sc="add">Agregar</button></div>`;
+  scDet.open = scAbierto;
+  scDet.querySelectorAll('[data-logscdel]').forEach(b=>b.addEventListener('click', async ()=>{
+    const r = logData.sinClases[+b.dataset.logscdel]; if(!r || !await customConfirm('¿Quitar el periodo sin clases '+fC(r.desde)+' – '+fC(r.hasta)+'?')) return;
+    logData.sinClases.splice(+b.dataset.logscdel,1); await saveLogisticaHE(); logRefrescar(); }));
+  scDet.querySelector('[data-sc=add]').addEventListener('click', async ()=>{
+    const d = scDet.querySelector('[data-sc=desde]').value, h = scDet.querySelector('[data-sc=hasta]').value || d;
+    if(!d || h<d){ showToast('Elige la fecha de inicio y de fin.'); return; }
+    (logData.sinClases = logData.sinClases || []).push({desde:d, hasta:h, nombre:scDet.querySelector('[data-sc=nombre]').value.trim()});
+    logData.sinClases.sort((a,b)=>a.desde.localeCompare(b.desde)); await saveLogisticaHE(); logRefrescar();
+  });
+}
+/* Refresca Horas extra › Logística y, si está abierto, Horarios › Logística. */
+function logRefrescar(){ renderLogisticaHE(); if(document.getElementById('mantSubHorarios').style.display!=='none' && horArea==='logistica') renderHorarios(); }
 document.getElementById('heLogMes').addEventListener('change', renderLogisticaHE);
 function logActualizarTurnos(){
   const f = document.getElementById('heLogDesde').value;
@@ -10784,7 +10792,7 @@ function logPintarVac(){
     const [d,h,k] = b.dataset.logvacdel.split('|');
     if(!await customConfirm('¿Quitar '+LOG_NOV[k][0].toLowerCase()+' del '+fmtDate(d)+' al '+fmtDate(h)+'? Esos días quedan libres para programar turnos.')) return;
     logData.turnos = logData.turnos.filter(t=>!(t.personaId===p.id && logTipoNov(t)===k && t.fecha>=d && t.fecha<=h));
-    await saveLogisticaHE(); logPintarVac(); renderLogisticaHE();
+    await saveLogisticaHE(); logPintarVac(); logRefrescar();
   }));
 }
 document.getElementById('heLogPVacAdd').addEventListener('click', async ()=>{
@@ -10797,7 +10805,7 @@ document.getElementById('heLogPVacAdd').addEventListener('click', async ()=>{
   logData.turnos = logData.turnos.filter(t=>!(t.personaId===p.id && t.fecha>=d && t.fecha<=h));
   for(let f=d; f<=h; f=sumaDias(f,1)) logData.turnos.push({id:uid(), personaId:p.id, fecha:f, codigo:'*'+tipo, marca:tipo, ini:'', fin:'', neto:0, desc:''});
   await saveLogisticaHE(); document.getElementById('heLogPVacDesde').value = ''; document.getElementById('heLogPVacHasta').value = '';
-  logPintarVac(); renderLogisticaHE(); showToast(tipo+' registrado(s).');
+  logPintarVac(); logRefrescar(); showToast(tipo+' registrado(s).');
 });
 document.getElementById('btnLogPCancelar').addEventListener('click', ()=>document.getElementById('heLogPersonaModalBg').classList.remove('active'));
 document.getElementById('btnLogPGuardar').addEventListener('click', async ()=>{
@@ -10808,7 +10816,7 @@ document.getElementById('btnLogPGuardar').addEventListener('click', async ()=>{
   if(pe) Object.assign(pe, {nombre, salario, retiro}); else logData.personal.push({id:uid(), nombre, salario, retiro});
   await saveLogisticaHE();
   document.getElementById('heLogPersonaModalBg').classList.remove('active');
-  renderLogisticaHE();
+  logRefrescar();
 });
 
 /* ===== HORARIOS DEL PERSONAL (Mantenimiento y Logística) ===== */
@@ -10920,18 +10928,24 @@ async function renderHorarios(){
     if(!horMant.base2026 && horMant.personal.length && !horMant.turnos.length) await horAplicarBaseMant();
   }
   document.getElementById('btnHorBase').style.display = horArea==='mantenimiento' ? '' : 'none';
+  { const esLog = horArea==='logistica', bA = document.getElementById('btnHorAuto'), bD = document.getElementById('btnHorAutoDel'), sc = document.getElementById('horSinClases');
+    const mC = esLog && logMesParaCrear(), m0 = document.getElementById('horMes').value || todayISO().slice(0,7), nom = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
+    bA.style.display = mC ? '' : 'none'; if(mC){ bA.innerHTML = iconoSvg('calendario',15)+' Crear horario de '+nom(mC); bA.dataset.mes = mC; }
+    const nA = esLog ? logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===m0).length : 0;
+    bD.style.display = nA ? '' : 'none'; bD.textContent = 'Borrar automático de '+nom(m0)+' ('+nA+')'; bD.dataset.mes = m0;
+    sc.style.display = esLog ? '' : 'none'; if(esLog) logPintarSinClases(sc); }
   const inp = document.getElementById('horMes');
   if(!inp.value) inp.value = todayISO().slice(0,7);
   const mes = inp.value, st = horStore();
   document.querySelectorAll('#horAreaTabs [data-horarea]').forEach(b=>b.classList.toggle('active', b.dataset.horarea===horArea));
   document.getElementById('horTitulo').textContent = 'Horario ' + (horArea==='logistica'?'de Logística':'de Mantenimiento');
-  document.getElementById('horPersonal').innerHTML = st.personal.map(p=>`<span class="pill" style="padding:4px 10px;">${esc(p.nombre)}${horArea==='mantenimiento'?` <span class="hint" style="margin:0;">· ${horGrupoDe(p)==='sabado'?'Grupo sábado':'L-V'}</span>`:''} <button class="ghost" data-horeditpersona="${p.id}" style="padding:0 6px;border:none;" title="Editar">✎</button><button class="ghost" data-hordelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
+  document.getElementById('horPersonal').innerHTML = (horArea==='logistica' ? logPersonasMes(mes) : st.personal).map(p=>`<span class="pill" style="padding:4px 10px;">${esc(p.nombre)}${horArea==='mantenimiento'?` <span class="hint" style="margin:0;">· ${horGrupoDe(p)==='sabado'?'Grupo sábado':'L-V'}</span>`:''} <button class="ghost" data-horeditpersona="${p.id}" style="padding:0 6px;border:none;" title="Editar">✎</button><button class="ghost" data-hordelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
   document.getElementById('horGrid').innerHTML = horGridHTML(mes);
   document.getElementById('horLeyenda').innerHTML = horLeyendaHTML(mes) + (horCatalogo(mes).length ? '' : '<span class="hint">Este mes no tiene turnos definidos: usa "⚙ Turnos del mes".</span>');
   document.querySelectorAll('[data-horcelda]').forEach(td=>td.addEventListener('click', ()=>{
     const [pid, f] = td.dataset.horcelda.split('|'); horAbrirAsignar(pid, f);
   }));
-  document.querySelectorAll('[data-horeditpersona]').forEach(b=>b.addEventListener('click', ()=>horPersonaAbrir(b.dataset.horeditpersona)));
+  document.querySelectorAll('[data-horeditpersona]').forEach(b=>b.addEventListener('click', ()=>horArea==='logistica' ? logAbrirPersona(b.dataset.horeditpersona) : horPersonaAbrir(b.dataset.horeditpersona)));
   document.querySelectorAll('[data-hordelpersona]').forEach(b=>b.addEventListener('click', async ()=>{
     const p = st.personal.find(x=>x.id===b.dataset.hordelpersona);
     if(!p || !await customConfirm(`¿Quitar a ${p.nombre} del horario? También se borrarán sus turnos.`)) return;
@@ -10958,7 +10972,7 @@ function horAbrirAsignar(personaId, fecha){
   document.getElementById('horDesde').value = f; document.getElementById('horHasta').value = f;
   const cat = horCatalogo(mes);
   document.getElementById('horTurno').innerHTML = cat.map((c,i)=>`<option value="t${i}">${esc(c[0])}: ${c[1]} – ${c[2]} (${c[3]}h) ${esc(c[4])}</option>`).join('')
-    + '<option value="m:Vacaciones">Vacaciones</option><option value="m:Incapacidad">Incapacidad</option><option value="m:Permiso">Permiso</option><option value="m:Descanso">Descanso / compensatorio</option><option value="q">— Quitar turno —</option>';
+    + '<option value="m:Vacaciones">Vacaciones</option><option value="m:Incapacidad">Incapacidad</option><option value="m:Permiso remunerado">Permiso remunerado</option><option value="m:Permiso no remunerado">Permiso no remunerado</option><option value="m:Descanso">Descanso / compensatorio</option><option value="q">— Quitar turno —</option>';
   document.getElementById('horModalBg').classList.add('active');
 }
 document.getElementById('btnHorCancelar').addEventListener('click', ()=>document.getElementById('horModalBg').classList.remove('active'));
@@ -10998,7 +11012,21 @@ function horPersonaAbrir(id){
   document.getElementById('horPLista').innerHTML = (horArea==='logistica' ? [] : trabajadores).map(t=>`<option value="${esc(t.nombre)}">`).join('');
   document.getElementById('horPersonaModalBg').classList.add('active');
 }
-document.getElementById('btnHorPersona').addEventListener('click', ()=>horPersonaAbrir(null));
+document.getElementById('btnHorPersona').addEventListener('click', ()=>horArea==='logistica' ? logAbrirPersona(null) : horPersonaAbrir(null));
+document.getElementById('btnHorAuto').addEventListener('click', async e=>{
+  const dest = e.currentTarget.dataset.mes, src = logMesMas(dest,-1), nom = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
+  if(!dest || !await customConfirm('¿Crear el horario de '+nom(dest)+' siguiendo la misma secuencia de '+nom(src)+' para cada persona? Se aplican las reglas de tarde/noche, festivos, días sin clases, vacaciones y retiros. Después puedes ajustar cualquier día tocándolo.')) return;
+  const r = logGenerarMes(dest);
+  if(!r.creados){ showToast('No hay turnos en '+nom(src)+' para copiar.'); return; }
+  await saveLogisticaHE(); document.getElementById('horMes').value = dest; logRefrescar();
+  showToast(r.creados+' turnos creados para '+r.personas+' personas en '+nom(dest)+'.');
+});
+document.getElementById('btnHorAutoDel').addEventListener('click', async e=>{
+  const mes = e.currentTarget.dataset.mes, n = logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===mes).length;
+  if(!n || !await customConfirm('¿Borrar los '+n+' turnos creados automáticamente en este mes? Los que registraste a mano se conservan.')) return;
+  logData.turnos = logData.turnos.filter(t=>!(t.auto && t.fecha.slice(0,7)===mes));
+  await saveLogisticaHE(); logRefrescar(); showToast('Horario automático borrado.');
+});
 const horNorm = x => (x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
 function horCoincide(a, b){   // todas las palabras del nombre más corto están en el otro (la inicial cuenta si es de 1 letra)
   const A = horNorm(a), B = horNorm(b); if(!A.length || !B.length) return false;
@@ -11149,7 +11177,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-1701';
+const APP_VERSION = '2026-12-12-1718';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
