@@ -44,6 +44,7 @@ Tercera opción del switch del Resumen (`resTab='proy'`, `proySem()`/`proyCalc()
 
 ## Logística / horas extra
 Cronograma y catálogo en constantes `LOG_CATALOGO` / `LOG_CRONOGRAMA`. Liquidación solo para personal con turnos rotativos (Miguel M., Milton A., Manuel H., Bryan Pérez, Omar M., Wilson J.); Carmenza S. y Miguel J. quedan fuera. Turno 06:00–14:00 = 7,5 h netas. El H2 de enero (antes 8,5 h) se corrige a 7,5 h con una migración única (`logData.fixH2Enero`).
+Horario automático: botón «Crear horario de {mes}» (`btnLogAuto`, `logMesParaCrear` = mes siguiente al último con turnos, `logGenerarMes(dest)`): por persona detecta el ciclo de los 2 meses anteriores (6, 7, 8, 14, 21 o 28 días; la rotación es de 6) y lo continúa; en ciclos semanales los festivos son descanso; no copia vacaciones (`marca`) ni pisa días con turno; copia el catálogo del mes anterior si el nuevo no tiene. Los turnos creados llevan `auto:true` y se pueden borrar con `btnLogAutoDel`. Festivos 2027–2030 calculados con `logFestivosAno(y)` (Ley Emiliani) dentro de `LOG_FESTIVOS_2026`.
 
 ## Confirmación con huella (WebAuthn)
 - Función de Supabase `supabase/functions/huella/index.ts` (se pega en el panel, con "Verify JWT" desactivado) y tabla privada `huella_privado` (`supabase/huella.sql`, RLS sin políticas: solo la función la usa).

@@ -2120,6 +2120,8 @@
         <h2 style="margin:0;">Logística</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="ghost" id="btnLogPersona">+ Persona</button>
+          <button class="ghost" id="btnLogAutoDel" style="display:none;">Borrar horario automático</button>
+          <button class="ghost" id="btnLogAuto" title="Crea el horario del mes siguiente con la misma secuencia del mes anterior para cada persona"></button>
           <button class="primary" id="btnLogTurnos">+ Registrar turnos</button>
         </div>
       </div>
@@ -10192,6 +10194,56 @@ function sumaDias(iso,n){ const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate
 function logLimiteSemanal(lunes){ return sumaDias(lunes,6) >= '2026-07-15' ? 42 : 44; }
 /* Festivos de Colombia 2026 (Ley Emiliani): se tratan como domingo (recargo dominical/festivo). */
 const LOG_FESTIVOS_2026 = {'2026-01-01':'Año Nuevo','2026-01-12':'Reyes Magos','2026-03-23':'San José','2026-04-02':'Jueves Santo','2026-04-03':'Viernes Santo','2026-05-01':'Día del Trabajo','2026-05-18':'Ascensión del Señor','2026-06-08':'Corpus Christi','2026-06-15':'Sagrado Corazón','2026-06-29':'San Pedro y San Pablo','2026-07-13':'Virgen de Chiquinquirá','2026-07-20':'Independencia','2026-08-07':'Batalla de Boyacá','2026-08-17':'Asunción de la Virgen','2026-10-12':'Día de la Raza','2026-11-02':'Todos los Santos','2026-11-16':'Independencia de Cartagena','2026-12-08':'Inmaculada Concepción','2026-12-25':'Navidad'};
+/* Festivos de Colombia de 2027 en adelante (Ley Emiliani: los que caen entre semana se pasan al lunes). */
+function logFestivosAno(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const pas = new Date(y, Math.floor((h+l-7*m+114)/31)-1, ((h+l-7*m+114)%31)+1);
+  const iso = dt=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+  const lunes = dt=>{ const x = new Date(dt); while(x.getDay()!==1) x.setDate(x.getDate()+1); return x; };
+  const dp = n=>{ const x = new Date(pas); x.setDate(x.getDate()+n); return x; }, F = {};
+  [[new Date(y,0,1),'Año Nuevo'],[new Date(y,4,1),'Día del Trabajo'],[new Date(y,6,20),'Independencia'],[new Date(y,7,7),'Batalla de Boyacá'],[new Date(y,11,8),'Inmaculada Concepción'],[new Date(y,11,25),'Navidad'],[dp(-3),'Jueves Santo'],[dp(-2),'Viernes Santo']].forEach(x=>F[iso(x[0])]=x[1]);
+  [[new Date(y,0,6),'Reyes Magos'],[new Date(y,2,19),'San José'],[new Date(y,5,29),'San Pedro y San Pablo'],[new Date(y,7,15),'Asunción de la Virgen'],[new Date(y,9,12),'Día de la Raza'],[new Date(y,10,1),'Todos los Santos'],[new Date(y,10,11),'Independencia de Cartagena'],[dp(39),'Ascensión del Señor'],[dp(60),'Corpus Christi'],[dp(68),'Sagrado Corazón']].forEach(x=>F[iso(lunes(x[0]))]=x[1]);
+  return F;
+}
+[2027,2028,2029,2030].forEach(y=>Object.assign(LOG_FESTIVOS_2026, logFestivosAno(y)));
+/* Horario automático: crea el mes `dest` continuando la secuencia de cada persona en los meses anteriores.
+   Detecta el ciclo (rotación de 6 días, semana fija, etc.); en ciclos semanales los festivos son descanso.
+   Vacaciones y permisos no se copian; los días que ya tienen turno no se tocan. */
+function logMesMas(m, n){ const [y,mm] = m.split('-').map(Number), d = new Date(y, mm-1+n, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function logDiasMes(m){ const [y,mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate(); }
+function logMesParaCrear(){ const ms = logData.turnos.filter(t=>!t.marca).map(t=>t.fecha.slice(0,7)).sort(); return ms.length ? logMesMas(ms[ms.length-1], 1) : null; }
+function logGenerarMes(dest){
+  const src = logMesMas(dest, -1), cat = logCatalogoMes(src);
+  if(!cat.length) return {creados:0, personas:0};
+  if(!logCatalogoMes(dest).length){ logData.catalogos = logData.catalogos || {}; logData.catalogos[dest] = JSON.parse(JSON.stringify(cat)); }
+  const catD = logCatalogoMes(dest), fechas = [];
+  [logMesMas(dest,-2), src].forEach(m=>{ for(let d=1; d<=logDiasMes(m); d++) fechas.push(m+'-'+String(d).padStart(2,'0')); });
+  const i0 = fechas.findIndex(f=>f.startsWith(src));
+  let creados = 0, personas = 0;
+  logData.personal.forEach(p=>{
+    const mapa = {}; logData.turnos.forEach(t=>{ if(t.personaId===p.id) mapa[t.fecha] = t; });
+    if(!fechas.slice(i0).some(f=>mapa[f] && !mapa[f].marca)) return;
+    const val = f=>{ const t = mapa[f]; return !t ? '' : t.marca ? null : t.codigo; };
+    const serie = fechas.map(val), fest = fechas.map(f=>!!LOG_FESTIVOS_2026[f]);
+    let P = 7, mejor = -1;
+    [6,7,8,14,21,28].forEach(q=>{ let ok = 0, n = 0;
+      for(let i=Math.max(i0,q); i<serie.length; i++){ const a = serie[i], b = serie[i-q]; if(a===null || b===null) continue; n++; if(!!a===!!b) ok++; if(a===b) ok += 0.3; }
+      const sc = n ? ok/n : 0; if(sc > mejor + 0.02){ mejor = sc; P = q; } });
+    const semanal = P%7===0; let hizo = false;
+    for(let d=1; d<=logDiasMes(dest); d++){
+      const f = dest+'-'+String(d).padStart(2,'0'), i = serie.length; let v;
+      for(let k=1; k<=6; k++){ const j = i-k*P; if(j<0) break; const x = serie[j]; if(x===null || (semanal && fest[j] && x==='')) continue; v = x; break; }
+      if(semanal && LOG_FESTIVOS_2026[f]) v = '';
+      serie.push(mapa[f] ? val(f) : (v===undefined ? null : v)); fest.push(!!LOG_FESTIVOS_2026[f]);
+      if(!v || mapa[f]) continue;
+      const c = catD.find(x=>x[0]===v); if(!c) continue;
+      logData.turnos.push({id:uid(), personaId:p.id, fecha:f, codigo:c[0], ini:c[1], fin:c[2], neto:c[3], desc:c[4], auto:true});
+      creados++; hizo = true;
+    }
+    if(hizo) personas++;
+  });
+  return {creados, personas};
+}
 function logRecargoDom(fecha){ return fecha < '2026-07-01' ? 0.80 : 0.90; }
 /* Reparte los minutos netos de un turno entre ordinarios y extra (la extra son los
    últimos minutos del turno) y los clasifica por tipo (noche desde 7 p.m., domingo). */
@@ -10473,6 +10525,11 @@ function renderLogisticaHE(){
   const mesInput = document.getElementById('heLogMes');
   if(!mesInput.value) mesInput.value = todayISO().slice(0,7);
   const mes = mesInput.value;
+  const mCrear = logMesParaCrear(), bA = document.getElementById('btnLogAuto'), bD = document.getElementById('btnLogAutoDel');
+  const nomMes = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
+  bA.style.display = mCrear ? '' : 'none'; if(mCrear){ bA.innerHTML = iconoSvg('calendario',15)+' Crear horario de '+nomMes(mCrear); bA.dataset.mes = mCrear; }
+  const nAuto = logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===mes).length;
+  bD.style.display = nAuto ? '' : 'none'; bD.textContent = 'Borrar horario automático de '+nomMes(mes)+' ('+nAuto+')'; bD.dataset.mes = mes;
   document.getElementById('heLogPersonal').innerHTML = logData.personal.map(p=>
     `<span class="pill" style="padding:4px 10px;">${esc(p.nombre)} <button class="ghost" data-logdelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
   const filas = [];
@@ -10560,6 +10617,20 @@ function logActualizarTurnos(){
   document.getElementById('heLogInfo').textContent = cat.some(c=>c[5]) ? 'Las horas netas de enero son estimadas (el cronograma de enero no trae el dato).' : '';
 }
 document.getElementById('heLogDesde').addEventListener('change', logActualizarTurnos);
+document.getElementById('btnLogAuto').addEventListener('click', async e=>{
+  const dest = e.currentTarget.dataset.mes, src = logMesMas(dest,-1), nom = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
+  if(!dest || !await customConfirm('¿Crear el horario de '+nom(dest)+' siguiendo la misma secuencia de '+nom(src)+' para cada persona? Los festivos quedan de descanso para quien trabaja de lunes a viernes; las vacaciones no se copian. Después puedes ajustar cualquier día tocándolo.')) return;
+  const r = logGenerarMes(dest);
+  if(!r.creados){ showToast('No hay turnos en '+nom(src)+' para copiar.'); return; }
+  await saveLogisticaHE(); document.getElementById('heLogMes').value = dest; renderLogisticaHE();
+  showToast(r.creados+' turnos creados para '+r.personas+' personas en '+nom(dest)+'.');
+});
+document.getElementById('btnLogAutoDel').addEventListener('click', async e=>{
+  const mes = e.currentTarget.dataset.mes, n = logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===mes).length;
+  if(!n || !await customConfirm('¿Borrar los '+n+' turnos creados automáticamente en este mes? Los que registraste a mano se conservan.')) return;
+  logData.turnos = logData.turnos.filter(t=>!(t.auto && t.fecha.slice(0,7)===mes));
+  await saveLogisticaHE(); renderLogisticaHE(); showToast('Horario automático borrado.');
+});
 document.getElementById('btnLogTurnos').addEventListener('click', ()=>{
   if(!logData.personal.length){ showToast('Primero agrega personal con + Persona.'); return; }
   document.getElementById('heLogPersona').innerHTML = logData.personal.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
@@ -10943,7 +11014,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-09-1616';
+const APP_VERSION = '2026-12-12-1623';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
