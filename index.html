@@ -10232,6 +10232,12 @@ function logFestivosAno(y){
    Vacaciones y permisos no se copian; los días que ya tienen turno no se tocan. */
 function logMesMas(m, n){ const [y,mm] = m.split('-').map(Number), d = new Date(y, mm-1+n, 1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 function logDiasMes(m){ const [y,mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate(); }
+/* Mes que ofrece el botón «Crear horario»: el que se está viendo si aún está casi vacío y el anterior tiene turnos; si no, el siguiente al último con turnos. */
+function logMesCrear(visto){
+  const n = m=>logData.turnos.filter(t=>!t.marca && t.fecha.slice(0,7)===m).length, ant = visto && n(logMesMas(visto,-1));
+  if(ant && n(visto) < ant/2) return visto;
+  return logMesParaCrear();
+}
 function logMesParaCrear(){ const ms = logData.turnos.filter(t=>!t.marca).map(t=>t.fecha.slice(0,7)).sort(); return ms.length ? logMesMas(ms[ms.length-1], 1) : null; }
 /* Turnos rotativos (2 tardes, 2 noches, 2 descansos), según el tipo de día:
    - Tarde: día hábil (L-V sin festivo) 11:00–21:00; sábado, domingo o festivo 06:00–14:00.
@@ -10636,7 +10642,7 @@ function renderLogisticaHE(){
   const mesInput = document.getElementById('heLogMes');
   if(!mesInput.value) mesInput.value = todayISO().slice(0,7);
   const mes = mesInput.value;
-  const mCrear = logMesParaCrear(), bA = document.getElementById('btnLogAuto'), bD = document.getElementById('btnLogAutoDel');
+  const mCrear = logMesCrear(mes), bA = document.getElementById('btnLogAuto'), bD = document.getElementById('btnLogAutoDel');
   const nomMes = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
   bA.style.display = mCrear ? '' : 'none'; if(mCrear){ bA.innerHTML = iconoSvg('calendario',15)+' Crear horario de '+nomMes(mCrear); bA.dataset.mes = mCrear; }
   const nAuto = logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===mes).length;
@@ -10962,7 +10968,7 @@ async function renderHorarios(){
   }
   document.getElementById('btnHorBase').style.display = horArea==='mantenimiento' ? '' : 'none';
   { const esLog = horArea==='logistica', bA = document.getElementById('btnHorAuto'), bD = document.getElementById('btnHorAutoDel'), sc = document.getElementById('horSinClases');
-    const mC = esLog && logMesParaCrear(), m0 = document.getElementById('horMes').value || todayISO().slice(0,7), nom = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
+    const m0 = document.getElementById('horMes').value || todayISO().slice(0,7), mC = esLog && logMesCrear(m0), nom = m=>LOG_MESES[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4);
     bA.style.display = mC ? '' : 'none'; if(mC){ bA.innerHTML = iconoSvg('calendario',15)+' Crear horario de '+nom(mC); bA.dataset.mes = mC; }
     const nA = esLog ? logData.turnos.filter(t=>t.auto && t.fecha.slice(0,7)===m0).length : 0;
     bD.style.display = nA ? '' : 'none'; bD.textContent = 'Borrar automático de '+nom(m0)+' ('+nA+')'; bD.dataset.mes = m0;
@@ -11211,7 +11217,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-2105';
+const APP_VERSION = '2026-12-12-2111';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
