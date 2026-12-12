@@ -10249,6 +10249,8 @@ function logPersonasMes(mes){
   const reales = real(mes);
   return logData.personal.filter(p=>!(p.retiro && p.retiro < mes+'-01') && (reales.has(p.id) || ids.has(p.id) || !conAlguno.has(p.id)));
 }
+/* Domingos y festivos no cuentan como días de vacaciones. */
+function logNoVac(f){ return new Date(f+'T12:00').getDay()===0 || !!LOG_FESTIVOS_2026[f]; }
 function logDiaHabil(f){ const w = new Date(f+'T12:00').getDay(); return w>=1 && w<=5 && !LOG_FESTIVOS_2026[f]; }
 function logSinClases(f){ return (logData.sinClases||[]).find(r=>f>=r.desde && f<=r.hasta) || null; }
 function logDiaClases(f){ return logDiaHabil(f) && !logSinClases(f); }
@@ -10780,7 +10782,7 @@ document.getElementById('btnLogPersona').addEventListener('click', ()=>logAbrirP
 /* Periodos de vacaciones: cada día queda como marca 'Vacaciones' en los turnos (reemplaza el turno de ese día). */
 function logPeriodosVac(p){
   const ds = logData.turnos.filter(t=>t.personaId===p.id && logTipoNov(t)).map(t=>[t.fecha, logTipoNov(t)]).sort((a,b)=>a[0].localeCompare(b[0])), out = [];
-  ds.forEach(([f,k])=>{ const u = out[out.length-1]; let sig = u && sumaDias(u.hasta,1); while(sig && sig<f && LOG_FESTIVOS_2026[sig]) sig = sumaDias(sig,1); // un festivo en medio no corta el periodo
+  ds.forEach(([f,k])=>{ const u = out[out.length-1]; let sig = u && sumaDias(u.hasta,1); while(sig && sig<f && logNoVac(sig)) sig = sumaDias(sig,1); // un domingo o festivo en medio no corta el periodo
     if(u && u.tipo===k && sig===f) u.hasta = f; else out.push({desde:f, hasta:f, tipo:k}); });
   return out;
 }
@@ -10806,11 +10808,11 @@ document.getElementById('heLogPVacAdd').addEventListener('click', async ()=>{
   logData.turnos = logData.turnos.filter(t=>!(t.personaId===p.id && t.fecha>=d && t.fecha<=h));
   let nFest = 0;
   for(let f=d; f<=h; f=sumaDias(f,1)){
-    if(tipo==='Vacaciones' && LOG_FESTIVOS_2026[f]){ nFest++; continue; } // el festivo no cuenta como día de vacaciones
+    if(tipo==='Vacaciones' && logNoVac(f)){ nFest++; continue; } // domingo o festivo no cuenta como día de vacaciones
     logData.turnos.push({id:uid(), personaId:p.id, fecha:f, codigo:'*'+tipo, marca:tipo, ini:'', fin:'', neto:0, desc:''});
   }
   await saveLogisticaHE(); document.getElementById('heLogPVacDesde').value = ''; document.getElementById('heLogPVacHasta').value = '';
-  logPintarVac(); logRefrescar(); showToast(tipo+' registrado(s).' + (nFest ? ' '+nFest+' festivo(s) quedaron libres: no cuentan como vacaciones.' : ''));
+  logPintarVac(); logRefrescar(); showToast(tipo+' registrado(s).' + (nFest ? ' '+nFest+' domingo(s)/festivo(s) quedaron libres: no cuentan como vacaciones.' : ''));
 });
 document.getElementById('btnLogPCancelar').addEventListener('click', ()=>document.getElementById('heLogPersonaModalBg').classList.remove('active'));
 document.getElementById('btnLogPGuardar').addEventListener('click', async ()=>{
@@ -10996,7 +10998,7 @@ document.getElementById('btnHorGuardar').addEventListener('click', async ()=>{
     if(!dias.includes(new Date(f+'T00:00:00').getDay())) continue;
     st.turnos = st.turnos.filter(t=>!(t.personaId===personaId && t.fecha===f));
     if(v==='q'){ n++; continue; }
-    if(v==='m:Vacaciones' && LOG_FESTIVOS_2026[f]){ nFest++; continue; } // el festivo no cuenta como día de vacaciones: queda libre
+    if(v==='m:Vacaciones' && logNoVac(f)){ nFest++; continue; } // domingo o festivo no cuenta como día de vacaciones: queda libre
     if(c) st.turnos.push({id:uid(), personaId, fecha:f, codigo:c[0], ini:c[1], fin:c[2], neto:c[3], desc:c[4]});
     else { const m = v.slice(2); st.turnos.push({id:uid(), personaId, fecha:f, codigo:'*'+m, marca:m, ini:'', fin:'', neto:0, desc:''}); }
     n++;
@@ -11004,7 +11006,7 @@ document.getElementById('btnHorGuardar').addEventListener('click', async ()=>{
   await horGuardar();
   document.getElementById('horModalBg').classList.remove('active');
   renderHorarios();
-  showToast((n ? `${n} día(s) actualizado(s).` : 'Ningún día coincide con los días elegidos.') + (nFest ? ` ${nFest} festivo(s) quedaron libres: no cuentan como vacaciones.` : ''));
+  showToast((n ? `${n} día(s) actualizado(s).` : 'Ningún día coincide con los días elegidos.') + (nFest ? ` ${nFest} domingo(s)/festivo(s) quedaron libres: no cuentan como vacaciones.` : ''));
 });
 let horPEditId = null;
 function horPersonaAbrir(id){
@@ -11183,7 +11185,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-1720';
+const APP_VERSION = '2026-12-12-1723';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
