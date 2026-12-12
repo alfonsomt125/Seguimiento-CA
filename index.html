@@ -698,6 +698,15 @@
 
   /* ===== Horarios: opción A ===== */
   .hor-nav{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;}
+  .hor-pal{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#F4F6FA;border-radius:12px;padding:8px 10px;margin:0 0 12px;}
+  .hor-pal .t{font-size:12px;color:var(--gray);font-weight:600;margin-right:2px;}
+  .hor-pal .sep{width:1px;height:22px;background:var(--line);margin:0 2px;}
+  .hor-chip{display:inline-flex;align-items:center;gap:6px;border:2px solid transparent;background:#fff;border-radius:9px;padding:5px 9px;font:inherit;font-size:12px;font-weight:600;color:var(--navy);cursor:grab;box-shadow:0 1px 3px #01163218;}
+  .hor-chip small{font-weight:400;color:var(--gray);}
+  .hor-chip i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid #0002;}
+  .hor-chip.sel{border-color:#F29622;box-shadow:0 0 0 3px #F2962233;}
+  #horGrid.pintando td[data-horcelda]{touch-action:none;cursor:crosshair;}
+  #horGrid td.hor-pinta{outline:2px solid #F29622;outline-offset:-2px;}
   .hor-nav input{width:auto;font-weight:600;text-align:center;}
   .hor-personal{margin:0 0 12px;font-size:13px;color:var(--gray);}
   .hor-personal summary{cursor:pointer;}
@@ -2034,6 +2043,8 @@
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
         <h2 style="margin:0;" id="horTitulo">Horario del personal</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="ghost" id="btnHorUndo" style="display:none;">↶ Deshacer</button>
+          <button class="primary" id="btnHorSugTodas" style="display:none;">✓ Aceptar todas las sugerencias</button>
           <button class="ghost" id="btnHorAutoDel" style="display:none;"></button>
           <button class="primary" id="btnHorAuto" style="display:none;" title="Crea el horario del mes siguiente con la misma secuencia del mes anterior para cada persona"></button>
           <button class="ghost" id="btnHorPersona">+ Persona</button>
@@ -2048,8 +2059,9 @@
           </details>
         </div>
       </div>
-      <p class="hint" style="margin:0 0 12px;">Toca una celda para asignar un turno (o un rango de días). Las horas netas de cada turno se suman por persona. En Logística, lo que armes aquí alimenta directamente las horas extras y recargos.</p>
+      <p class="hint" style="margin:0 0 12px;">Arrastra un cuadro de la paleta a un día, o elígelo y desliza sobre varios días. Tocar una celda sin cuadro elegido abre la ventana de asignar. En Logística, al poner los primeros días se sugiere el resto del mes (transparente) para aceptar. Las horas netas de cada turno se suman por persona. En Logística, lo que armes aquí alimenta directamente las horas extras y recargos.</p>
       <div class="hor-nav"><button class="ghost" id="btnHorPrev" title="Mes anterior">◀</button><input type="month" id="horMes"><button class="ghost" id="btnHorNext" title="Mes siguiente">▶</button></div>
+      <div class="hor-pal" id="horPaleta"></div>
       <details class="hor-personal"><summary>Personal del horario</summary><div id="horPersonal" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div></details>
       <div class="table-wrap"><table id="horGrid" class="hor-t" style="font-size:12px;text-align:center;"></table></div>
       <div id="horLeyenda" class="hor-ley"></div>
@@ -10238,6 +10250,56 @@ function logMesCrear(visto){
   if(ant && n(visto) < ant/2) return visto;
   return logMesParaCrear();
 }
+/* Sugerencia del resto del mes a partir de los días que la persona ya tiene puestos en ese mes.
+   Rotativos: ciclo 2 tardes, 2 noches, 2 descansos; la fase sale de los días puestos (si hay empate, la que continúa
+   el mes anterior; si no, el inicio del bloque). Demás: patrón semanal del mes anterior, festivos de descanso.
+   Devuelve {personaId: {fecha: código | ''}} solo para los días vacíos después del último día puesto. */
+/* Catálogo del mes o, si aún no tiene, el del último mes que tenga (se copia al guardar el primer turno). */
+function logCatalogoUso(mes){ for(let i=0; i<6; i++){ const c = logCatalogoMes(logMesMas(mes,-i)); if(c.length) return c; } return []; }
+function logFijarCatalogo(mes){ if(logCatalogoMes(mes).length) return; const c = logCatalogoUso(mes); if(c.length){ logData.catalogos = logData.catalogos || {}; logData.catalogos[mes] = JSON.parse(JSON.stringify(c)); } }
+function logSugerir(mes){
+  const out = {}, cat = logCatalogoUso(mes); if(!cat.length) return out;
+  const nd = logDiasMes(mes), dias = [], prev = logMesMas(mes,-1);
+  for(let d=1; d<=nd; d++) dias.push(mes+'-'+String(d).padStart(2,'0'));
+  const catAnt = logCatalogoMes(prev), iniDe = (c, cc)=>{ const e = (cc||cat).find(x=>x[0]===c) || cat.find(x=>x[0]===c); return e ? e[1] : ''; };
+  const T = ['T','T','N','N','',''], k2 = c=>!c ? '' : iniDe(c)>='20:00' ? 'N' : 'T';
+  logPersonasMes(mes).forEach(p=>{
+    const mapa = {}; logData.turnos.forEach(t=>{ if(t.personaId===p.id) mapa[t.fecha] = t; });
+    const sem = dias.filter(f=>mapa[f] && !mapa[f].marca); if(!sem.length) return;
+    const f0 = sem[0], fU = sem[sem.length-1], res = {};
+    const fin = dias.filter(f=>f>fU && !(p.retiro && f>p.retiro)); if(!fin.length) return;
+    const ant = []; for(let d=1; d<=logDiasMes(prev); d++) ant.push(prev+'-'+String(d).padStart(2,'0'));
+    const rot = [...ant, ...dias].some(f=>mapa[f] && !mapa[f].marca && iniDe(mapa[f].codigo, f<mes ? catAnt : cat)>='20:00');
+    const esVacM = f=>mapa[f] && logTipoNov(mapa[f])==='vac';
+    const hueco = f=>{ if(mapa[f] || !logNoVac(f)) return false; let z = sumaDias(f,1); while(!mapa[z] && logNoVac(z)) z = sumaDias(z,1); return esVacM(z); };
+    if(rot){
+      const sec = dias.filter(f=>f>=f0 && f<=fU && !(mapa[f] && mapa[f].marca) && !hueco(f)).map(f=>mapa[f] ? k2(mapa[f].codigo) : '');
+      const hist = [...ant, ...dias.filter(f=>f<f0)].filter(f=>!(mapa[f] && mapa[f].marca)).map(f=>mapa[f] ? (iniDe(mapa[f].codigo, f<mes ? catAnt : cat)>='20:00' ? 'N' : 'T') : '').slice(-12);
+      let nat = -1;
+      if(hist.length>=6){ let mej = -1; for(let k=0;k<6;k++){ let ok = 0; hist.forEach((x,i)=>{ if(x===T[(k+i)%6]) ok++; }); if(ok>mej){ mej = ok; nat = (k+hist.length)%6; } } if(mej < hist.length*0.8) nat = -1; }
+      let best = 0, bs = -1;
+      for(let k=0;k<6;k++){ let sc = 0; sec.forEach((x,i)=>{ if(x===T[(k+i)%6]) sc++; }); sc += (k===nat ? 0.5 : 0) + (k%2===0 ? 0.2 : 0); if(sc>bs){ bs = sc; best = k; } }
+      let pos = best + sec.length, regreso = false;
+      fin.forEach(f=>{
+        if(mapa[f]){ if(esVacM(f)) regreso = true; return; }
+        if(hueco(f)){ regreso = true; return; }
+        for(let g=0; regreso && T[pos%6]==='' && g<6; g++) pos++;
+        regreso = false; const c = T[pos%6]; pos++;
+        const e = c && horTurnoDeChip(cat, 'r:'+c, f); res[f] = e ? e[0] : '';
+      });
+    } else {
+      const cnt = Array.from({length:7}, ()=>({})), subst = {};
+      ant.forEach(f=>{ if(LOG_FESTIVOS_2026[f] || (mapa[f] && mapa[f].marca)) return; const w = new Date(f+'T12:00').getDay(), c = mapa[f] ? mapa[f].codigo : ''; cnt[w][c] = (cnt[w][c]||0)+1; });
+      const tm = cnt.map(o=>{ const ks = Object.keys(o); return ks.length ? ks.sort((a,b)=>o[b]-o[a])[0] : null; });
+      sem.forEach(f=>{ const w = new Date(f+'T12:00').getDay(); if(tm[w]) subst[tm[w]] = mapa[f].codigo; tm[w] = mapa[f].codigo; });
+      const s0 = mapa[f0].codigo, w0 = new Date(f0+'T12:00').getDay();
+      for(let w=0; w<7; w++){ if(tm[w]===null) tm[w] = (w>=1 && w<=5 && w0>=1 && w0<=5) ? s0 : ''; else if(subst[tm[w]]) tm[w] = subst[tm[w]]; }
+      fin.forEach(f=>{ if(mapa[f] || hueco(f)) return; const c = LOG_FESTIVOS_2026[f] ? '' : tm[new Date(f+'T12:00').getDay()]; res[f] = c && cat.find(x=>x[0]===c) ? c : ''; });
+    }
+    if(Object.values(res).some(Boolean)) out[p.id] = res; // solo descansos: no hay nada que sugerir
+  });
+  return out;
+}
 function logMesParaCrear(){ const ms = logData.turnos.filter(t=>!t.marca).map(t=>t.fecha.slice(0,7)).sort(); return ms.length ? logMesMas(ms[ms.length-1], 1) : null; }
 /* Turnos rotativos (2 tardes, 2 noches, 2 descansos), según el tipo de día:
    - Tarde: día hábil (L-V sin festivo) 11:00–21:00; sábado, domingo o festivo 06:00–14:00.
@@ -10251,7 +10313,9 @@ function logPersonasMes(mes){
   const con = m=>{ const r = real(m), cerca = new Set([...real(logMesMas(m,-1)), ...real(logMesMas(m,1))]);
     logData.turnos.forEach(t=>{ if(t.marca && t.fecha.slice(0,7)===m && cerca.has(t.personaId)) r.add(t.personaId); }); return r; };
   const conAlguno = new Set(logData.turnos.map(t=>t.personaId));
-  let ids = con(mes); if(!ids.size) ids = con(logMesMas(mes,-1));
+  // Mes vacío o a medio programar (menos de la mitad de turnos que el anterior): también las del mes anterior.
+  const nT = m=>logData.turnos.filter(t=>!t.marca && t.fecha.slice(0,7)===m).length;
+  let ids = con(mes); if(nT(mes) < nT(logMesMas(mes,-1))/2) ids = new Set([...ids, ...con(logMesMas(mes,-1))]);
   const reales = real(mes);
   return logData.personal.filter(p=>!(p.retiro && p.retiro < mes+'-01') && (reales.has(p.id) || ids.has(p.id) || !conAlguno.has(p.id)));
 }
@@ -10862,7 +10926,7 @@ document.getElementById('btnLogPGuardar').addEventListener('click', async ()=>{
 let horArea = 'mantenimiento';
 let horMant = {personal:[], turnos:[], catalogos:{}};
 const horStore = () => horArea==='logistica' ? logData : horMant;
-function horCatalogo(mes){ return horArea==='logistica' ? logCatalogoMes(mes) : ((horMant.catalogos||{})[mes] || []); }
+function horCatalogo(mes){ return horArea==='logistica' ? logCatalogoUso(mes) : ((horMant.catalogos||{})[mes] || []); }
 async function horGuardar(){
   if(horArea==='logistica'){ await saveLogisticaHE(); return; }
   try{ await storageAPI.set('horarioMantenimiento', JSON.stringify(horMant)); }
@@ -10874,9 +10938,10 @@ function horGridHTML(mes){
   const [ay, am] = mes.split('-').map(Number), nd = new Date(ay, am, 0).getDate();
   const SEM = ['D','L','M','X','J','V','S'];
   const colorDe = c => (cat.find(x=>x[0]===c)||[])[6] || '#E5E7EB';
+  horSugActual = horArea==='logistica' ? logSugerir(mes) : {};
   let g = '<thead><tr><th rowspan="2" style="text-align:left;min-width:110px;">Personal</th>';
   for(let d=1; d<=nd; d++){ const w = new Date(ay, am-1, d).getDay(), fd = mes+'-'+String(d).padStart(2,'0'), fest = LOG_FESTIVOS_2026[fd], sc = logSinClases(fd); g += `<th style="padding:3px 2px;${w===0||fest?'background:#FDE2E2;':sc&&w!==6?'background:#E3EEFB;':''}" title="${fest?esc(fest):sc?esc('Sin clases: '+sc.nombre):''}">${SEM[w]}</th>`; }
-  g += '<th rowspan="2">Horas</th></tr><tr>';
+  g += '<th rowspan="2">Horas</th>' + (horArea==='logistica' ? '<th rowspan="2"></th>' : '') + '</tr><tr>';
   for(let d=1; d<=nd; d++){ const fe = LOG_FESTIVOS_2026[mes+'-'+String(d).padStart(2,'0')]; g += `<th style="padding:3px 2px;${fe?'background:#FDE2E2;color:#B3261E;':''}" title="${fe?esc(fe):''}">${d}</th>`; }
   g += '</tr></thead><tbody>';
   const grupos = horArea==='mantenimiento' ? [['normal','Grupo general · L-V'],['sabado','Grupo sábado · L-V + sábado']] : [[null,'']];
@@ -10896,11 +10961,14 @@ function horGridHTML(mes){
       const f = mes+'-'+String(d).padStart(2,'0');
       const t = st.turnos.find(x=>x.personaId===p.id && x.fecha===f);
       let css = 'padding:4px 2px;cursor:pointer;min-width:26px;border-radius:6px;', tx = '';
+      const sg = !t && horSugActual[p.id] && horSugActual[p.id][f];
+      if(sg!==undefined && sg!==false && !t){ css += 'outline:1px dashed #03459B88;outline-offset:-2px;'; const e = sg && cat.find(x=>x[0]===sg); if(e){ css += `background:${colorDe(sg)}22;color:#16244C80;`; tx = String(e[3]).replace(/\.0+$/,''); } }
       if(t && t.marca){ css += 'background:#EEF1F6;color:#6D7388;'; tx = esc(logTipoNov(t) ? LOG_NOV[logTipoNov(t)][1] : t.marca.slice(0,3)); }
       else if(t){ const c = colorDe(t.codigo); css += `background:${c}38;color:#16244C;font-weight:600;`; tx = String(t.neto).replace(/\.0+$/,''); tot += t.neto; }
-      g += `<td data-horcelda="${p.id}|${f}" style="${css}" title="${t?esc(t.codigo+' '+(t.ini?t.ini+'–'+t.fin:'')):'Asignar turno'}">${tx}</td>`;
+      g += `<td data-horcelda="${p.id}|${f}" style="${css}" title="${t?esc(t.codigo+' '+(t.ini?t.ini+'–'+t.fin:'')):sg?'Sugerencia: '+esc(sg):'Asignar turno'}">${tx}</td>`;
     }
-    g += `<td style="font-weight:700;">${r2(tot)}</td></tr>`;
+    const nSug = horSugActual[p.id] ? Object.values(horSugActual[p.id]).filter(Boolean).length : 0;
+    g += `<td style="font-weight:700;">${r2(tot)}</td>` + (horArea==='logistica' ? `<td>${nSug?`<button class="ghost" data-horsugok="${p.id}" style="padding:2px 8px;font-size:11px;white-space:nowrap;" title="Guardar la sugerencia de ${esc(p.nombre)}">✓ Aceptar</button>`:''}</td>` : '') + '</tr>';
   });
   return g + '</tbody>';
 }
@@ -10980,8 +11048,13 @@ async function renderHorarios(){
   document.getElementById('horTitulo').textContent = 'Horario ' + (horArea==='logistica'?'de Logística':'de Mantenimiento');
   document.getElementById('horPersonal').innerHTML = (horArea==='logistica' ? logPersonasMes(mes) : st.personal).map(p=>`<span class="pill" style="padding:4px 10px;">${esc(p.nombre)}${horArea==='mantenimiento'?` <span class="hint" style="margin:0;">· ${horGrupoDe(p)==='sabado'?'Grupo sábado':'L-V'}</span>`:''} <button class="ghost" data-horeditpersona="${p.id}" style="padding:0 6px;border:none;" title="Editar">✎</button><button class="ghost" data-hordelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
   document.getElementById('horGrid').innerHTML = horGridHTML(mes);
+  document.getElementById('horPaleta').innerHTML = horPaletaHTML(mes);
+  document.getElementById('horGrid').classList.toggle('pintando', !!horPincel);
+  document.getElementById('btnHorSugTodas').style.display = Object.values(horSugActual).some(o=>Object.values(o).some(Boolean)) ? '' : 'none';
+  document.getElementById('btnHorUndo').style.display = horUndo.some(u=>u.area===horArea) ? '' : 'none';
   document.getElementById('horLeyenda').innerHTML = horLeyendaHTML(mes) + (horCatalogo(mes).length ? '' : '<span class="hint">Este mes no tiene turnos definidos: usa "⚙ Turnos del mes".</span>');
   document.querySelectorAll('[data-horcelda]').forEach(td=>td.addEventListener('click', ()=>{
+    if(horPincel) return; // con un cuadro elegido, tocar pinta (ver horPintarIni)
     const [pid, f] = td.dataset.horcelda.split('|'); horAbrirAsignar(pid, f);
   }));
   document.querySelectorAll('[data-horeditpersona]').forEach(b=>b.addEventListener('click', ()=>horArea==='logistica' ? logAbrirPersona(b.dataset.horeditpersona) : horPersonaAbrir(b.dataset.horeditpersona)));
@@ -11025,6 +11098,7 @@ document.getElementById('btnHorGuardar').addEventListener('click', async ()=>{
   if(desde.slice(0,7)!==mes || hasta.slice(0,7)!==mes){ showToast('Las fechas deben estar dentro del mes que estás viendo.'); return; }
   const dias = [...document.querySelectorAll('#horDias input:checked')].map(i=>Number(i.value));
   const c = v[0]==='t' ? horCatalogo(mes)[Number(v.slice(1))] : null;
+  if(c && horArea==='logistica') logFijarCatalogo(mes);
   let n = 0, nFest = 0;
   for(let f=desde; f<=hasta; f=sumaDias(f,1)){
     if(!dias.includes(new Date(f+'T00:00:00').getDay())) continue;
@@ -11039,6 +11113,83 @@ document.getElementById('btnHorGuardar').addEventListener('click', async ()=>{
   document.getElementById('horModalBg').classList.remove('active');
   renderHorarios();
   showToast((n ? `${n} día(s) actualizado(s).` : 'Ningún día coincide con los días elegidos.') + (nFest ? ` ${nFest} domingo(s)/festivo(s) quedaron libres: no cuentan como vacaciones.` : ''));
+});
+/* ===== Pintar el horario: paleta para arrastrar o elegir y deslizar, sugerencias y deshacer ===== */
+let horPincel = null, horSugActual = {}, horUndo = [], horPinta = null;
+function horPaletaHTML(mes){
+  const cat = horCatalogo(mes), log = horArea==='logistica';
+  const chip = (k, color, nom, sub)=>`<button type="button" class="hor-chip${horPincel===k?' sel':''}" draggable="true" data-horchip="${esc(k)}"><i style="background:${color};"></i>${esc(nom)}${sub?` <small>${esc(sub)}</small>`:''}</button>`;
+  const rotT = log && cat.find(x=>x[1]==='11:00'), rotN = log && cat.find(x=>x[1]>='20:00');
+  let h = '<span class="t">Arrastra o elige y pinta:</span>';
+  if(rotT) h += chip('r:T', rotT[6], 'Tarde', '11–21 · 06–14 fin de semana');
+  if(rotN) h += chip('r:N', rotN[6], 'Noche', '21–07 / 21–06');
+  h += cat.map(c=>chip('t:'+c[0], c[6], c[0], c[1]+'–'+c[2])).join('');
+  h += '<span class="sep"></span>' + chip('m:Descanso','#E4E8EF','Descanso / compensatorio') + chip('m:Vacaciones','#FFF1D6','Vacaciones') + chip('m:Incapacidad','#FDE2E2','Incapacidad')
+     + chip('m:Permiso remunerado','#E8EEFC','Permiso rem.') + chip('m:Permiso no remunerado','#F1F1F1','Permiso no rem.') + '<span class="sep"></span>' + chip('x','#fff','✕ Borrar');
+  return h + (horPincel ? '<span class="hint" style="margin:0 0 0 6px;">Desliza sobre los días de una persona. Toca el cuadro otra vez para soltarlo.</span>' : '');
+}
+function horTurnoDeChip(cat, k, f){
+  if(k[0]==='t') return cat.find(x=>x[0]===k.slice(2));
+  const e = k==='r:N' ? ['','21:00','07:00'] : ['','11:00','21:00'];
+  return logTurnoRotativo(cat, e, f) || cat.find(x=>k==='r:N' ? x[1]>='20:00' : x[1]==='11:00');
+}
+function horGuardarUndo(){ horUndo.push({area:horArea, turnos:JSON.stringify(horStore().turnos)}); if(horUndo.length>30) horUndo.shift(); }
+async function horAplicar(pid, fechas, k){
+  const mes = document.getElementById('horMes').value, st = horStore(), cat = horCatalogo(mes);
+  horGuardarUndo(); if(horArea==='logistica' && k!=='x' && k[0]!=='m') logFijarCatalogo(mes);
+  fechas.forEach(f=>{
+    st.turnos = st.turnos.filter(t=>!(t.personaId===pid && t.fecha===f));
+    if(k==='x') return;
+    if(k[0]==='m'){ const m = k.slice(2); if(m==='Vacaciones' && logNoVac(f)) return; // domingo/festivo no cuenta como vacaciones
+      st.turnos.push({id:uid(), personaId:pid, fecha:f, codigo:'*'+m, marca:m, ini:'', fin:'', neto:0, desc:''}); return; }
+    const c = horTurnoDeChip(cat, k, f); if(c) st.turnos.push({id:uid(), personaId:pid, fecha:f, codigo:c[0], ini:c[1], fin:c[2], neto:c[3], desc:c[4]});
+  });
+  await horGuardar(); horArea==='logistica' ? logRefrescar() : renderHorarios();
+}
+async function horAceptarSug(pids){
+  const mes = document.getElementById('horMes').value, st = horStore(), cat = horCatalogo(mes); let n = 0;
+  horGuardarUndo(); if(horArea==='logistica') logFijarCatalogo(mes);
+  pids.forEach(pid=>Object.entries(horSugActual[pid]||{}).forEach(([f,c])=>{ const e = c && cat.find(x=>x[0]===c);
+    if(!e || st.turnos.some(t=>t.personaId===pid && t.fecha===f)) return;
+    st.turnos.push({id:uid(), personaId:pid, fecha:f, codigo:e[0], ini:e[1], fin:e[2], neto:e[3], desc:e[4]}); n++; }));
+  await horGuardar(); horArea==='logistica' ? logRefrescar() : renderHorarios(); showToast(n+' turno(s) guardado(s).');
+}
+document.getElementById('horPaleta').addEventListener('click', e=>{
+  const b = e.target.closest('[data-horchip]'); if(!b) return;
+  horPincel = horPincel===b.dataset.horchip ? null : b.dataset.horchip; renderHorarios();
+});
+document.getElementById('horPaleta').addEventListener('dragstart', e=>{ const b = e.target.closest('[data-horchip]'); if(b) e.dataTransfer.setData('text/plain', 'horchip:'+b.dataset.horchip); });
+const horGridEl = document.getElementById('horGrid');
+horGridEl.addEventListener('dragover', e=>{ if(e.target.closest('td[data-horcelda]')) e.preventDefault(); });
+horGridEl.addEventListener('drop', e=>{
+  const td = e.target.closest('td[data-horcelda]'), d = e.dataTransfer.getData('text/plain'); if(!td || !d.startsWith('horchip:')) return;
+  e.preventDefault(); const [pid, f] = td.dataset.horcelda.split('|'); horAplicar(pid, [f], d.slice(8));
+});
+horGridEl.addEventListener('click', e=>{ const b = e.target.closest('[data-horsugok]'); if(b) horAceptarSug([b.dataset.horsugok]); });
+// Pintar deslizando (mouse o dedo): del día donde se empieza al día donde se suelta, en la misma fila.
+horGridEl.addEventListener('pointerdown', e=>{
+  const td = e.target.closest('td[data-horcelda]'); if(!td || !horPincel) return;
+  e.preventDefault(); const [pid, f] = td.dataset.horcelda.split('|'); horPinta = {pid, desde:f, hasta:f}; horMarcarPinta();
+});
+document.addEventListener('pointermove', e=>{
+  if(!horPinta) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY), td = el && el.closest && el.closest('#horGrid td[data-horcelda]'); if(!td) return;
+  const [pid, f] = td.dataset.horcelda.split('|'); if(pid===horPinta.pid && f!==horPinta.hasta){ horPinta.hasta = f; horMarcarPinta(); }
+});
+document.addEventListener('pointerup', ()=>{
+  if(!horPinta) return; const {pid, desde, hasta} = horPinta; horPinta = null;
+  const [a, z] = desde<=hasta ? [desde, hasta] : [hasta, desde], fs = []; for(let f=a; f<=z; f=sumaDias(f,1)) fs.push(f);
+  horAplicar(pid, fs, horPincel);
+});
+function horMarcarPinta(){
+  const {pid, desde, hasta} = horPinta, [a, z] = desde<=hasta ? [desde, hasta] : [hasta, desde];
+  horGridEl.querySelectorAll('td[data-horcelda]').forEach(td=>{ const [p, f] = td.dataset.horcelda.split('|'); td.classList.toggle('hor-pinta', p===pid && f>=a && f<=z); });
+}
+document.getElementById('btnHorSugTodas').addEventListener('click', ()=>horAceptarSug(Object.keys(horSugActual)));
+document.getElementById('btnHorUndo').addEventListener('click', async ()=>{
+  let i = horUndo.length-1; while(i>=0 && horUndo[i].area!==horArea) i--; if(i<0) return;
+  horStore().turnos = JSON.parse(horUndo.splice(i,1)[0].turnos);
+  await horGuardar(); horArea==='logistica' ? logRefrescar() : renderHorarios(); showToast('Cambio deshecho.');
 });
 let horPEditId = null;
 function horPersonaAbrir(id){
@@ -11217,7 +11368,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-2111';
+const APP_VERSION = '2026-12-12-2132';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
