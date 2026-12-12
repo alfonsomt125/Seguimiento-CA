@@ -10289,6 +10289,28 @@ function logGenerarMes(dest){
     const tipo = f=>LOG_FESTIVOS_2026[f] ? 0 : new Date(f+'T12:00').getDay(), uso = {};
     fechas.forEach((f,i)=>{ const c = serie[i]; if(!c || i<i0) return; const k = raiz(c)+'|'+tipo(f); (uso[k] = uso[k] || {})[c] = (uso[k][c]||0) + (i>=i0 ? 2 : 1); });
     const codigoPara = (c, f)=>{ const u = uso[raiz(c)+'|'+tipo(f)]; if(!u) return c; return Object.keys(u).sort((x,y)=>u[y]-u[x])[0]; };
+    if(rotativo){
+      // Rotativos (2 tardes, 2 noches, 2 descansos): la secuencia se pausa durante vacaciones, incapacidades
+      // y permisos, y al volver sigue donde quedó (si salió tras la 1.ª noche, regresa con la 2.ª).
+      // Domingos y festivos sin marcar dentro de unas vacaciones (o justo antes) también son pausa; el regreso es el día siguiente al último de vacaciones.
+      const esVacM = f=>mapa[f] && logTipoNov(mapa[f])==='vac';
+      const hueco = f=>{ if(mapa[f] || !logNoVac(f)) return false; let z = sumaDias(f,1);
+        while(!mapa[z] && logNoVac(z)) z = sumaDias(z,1); return esVacM(z); };
+      const sec = fechas.map((f,i)=>hueco(f) ? null : serie[i]).filter(x=>x!==null);
+      for(let d=1; d<=logDiasMes(dest); d++){
+        const f = dest+'-'+String(d).padStart(2,'0');
+        if(mapa[f]){ if(!mapa[f].marca) sec.push(mapa[f].codigo); continue; }
+        if(hueco(f)) continue;
+        if(p.retiro && f > p.retiro) continue;
+        const v = sec.length>=P ? sec[sec.length-P] : ''; sec.push(v);
+        if(!v) continue;
+        const c = logTurnoRotativo(catD, catD.find(x=>x[0]===v), f) || catD.find(x=>x[0]===codigoPara(v, f)) || catD.find(x=>x[0]===v); if(!c) continue;
+        logData.turnos.push({id:uid(), personaId:p.id, fecha:f, codigo:c[0], ini:c[1], fin:c[2], neto:c[3], desc:c[4], auto:true});
+        creados++; hizo = true;
+      }
+      if(hizo) personas++;
+      return;
+    }
     for(let d=1; d<=logDiasMes(dest); d++){
       const f = dest+'-'+String(d).padStart(2,'0'), i = serie.length; let v;
       for(let k=1; k<=6; k++){ const j = i-k*P; if(j<0) break; const x = serie[j]; if(x===null || (semanal && fest[j] && x==='')) continue; v = x; break; }
@@ -11185,7 +11207,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-1723';
+const APP_VERSION = '2026-12-12-2102';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
