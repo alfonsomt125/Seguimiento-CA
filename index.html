@@ -2295,9 +2295,10 @@
     <div class="modal-actions"><button class="ghost" id="btnLogCancelar">Cancelar</button><button class="primary" id="btnLogGuardar">Guardar</button></div>
   </div></div>
   <div class="modal-bg" id="heLogPersonaModalBg"><div class="modal" style="max-width:380px;">
-    <h2>Agregar persona a Logística</h2>
+    <h2 id="heLogPTit">Agregar persona a Logística</h2>
     <div class="field"><label>Nombre</label><input type="text" id="heLogPNombre"></div>
     <div class="field" style="margin-top:12px;"><label>Salario mensual (opcional, si no usa el mínimo 2026)</label><input type="number" id="heLogPSalario" min="0" step="1000"></div>
+    <div class="field" style="margin-top:12px;"><label>Último día en Logística (opcional)</label><input type="date" id="heLogPRetiro"><p class="hint" style="margin:4px 0 0;">Desde el día siguiente no se le programan turnos automáticos y deja de aparecer en el cronograma.</p></div>
     <div class="modal-actions"><button class="ghost" id="btnLogPCancelar">Cancelar</button><button class="primary" id="btnLogPGuardar">Guardar</button></div>
   </div></div>
 
@@ -5071,6 +5072,11 @@ async function loadAll(){
     (logData.turnos||[]).forEach(t=>{ if(t.codigo==='H2' && String(t.fecha).startsWith('2026-01') && t.neto===8.5) t.neto = 7.5; });
     ((logData.catalogos||{})['2026-01']||[]).forEach(c=>{ if(c[0]==='H2' && Number(c[3])===8.5) c[3] = 7.5; });
     logData.fixH2Enero = true; await saveLogisticaHE();
+  }
+  if(!cargaFallida && !logData.retirosIni){
+    // Personal que ya no está en Logística (indicado por Alfonso, dic. 2026)
+    [['Wilson','2026-02-24'],['Omar','2026-01-31'],['Bryan','2026-06-11'],['Walberto','2025-12-31']].forEach(([n,f])=>{ const p = logData.personal.find(x=>x.nombre.startsWith(n)); if(p && !p.retiro) p.retiro = f; });
+    logData.retirosIni = true; await saveLogisticaHE();
   }
   if(!cargaFallida && !logData.sinClases){
     // Periodos sin clases que se ven en el cronograma 2026 (las noches salen a las 6:00 entre semana)
@@ -10231,7 +10237,8 @@ function logPersonasMes(mes){
     logData.turnos.forEach(t=>{ if(t.marca && t.fecha.slice(0,7)===m && cerca.has(t.personaId)) r.add(t.personaId); }); return r; };
   const conAlguno = new Set(logData.turnos.map(t=>t.personaId));
   let ids = con(mes); if(!ids.size) ids = con(logMesMas(mes,-1));
-  return logData.personal.filter(p=>ids.has(p.id) || !conAlguno.has(p.id));
+  const reales = real(mes);
+  return logData.personal.filter(p=>reales.has(p.id) || ((ids.has(p.id) || !conAlguno.has(p.id)) && !(p.retiro && p.retiro < mes+'-01')));
 }
 function logDiaHabil(f){ const w = new Date(f+'T12:00').getDay(); return w>=1 && w<=5 && !LOG_FESTIVOS_2026[f]; }
 function logSinClases(f){ return (logData.sinClases||[]).find(r=>f>=r.desde && f<=r.hasta) || null; }
@@ -10254,6 +10261,7 @@ function logGenerarMes(dest){
   logData.personal.forEach(p=>{
     const mapa = {}; logData.turnos.forEach(t=>{ if(t.personaId===p.id) mapa[t.fecha] = t; });
     if(!fechas.slice(i0).some(f=>mapa[f] && !mapa[f].marca)) return;
+    if(p.retiro && p.retiro < dest+'-01') return;
     const val = f=>{ const t = mapa[f]; return !t ? '' : t.marca ? null : t.codigo; };
     const serie = fechas.map(val), fest = fechas.map(f=>!!LOG_FESTIVOS_2026[f]);
     let P = 7, mejor = -1;
@@ -10275,7 +10283,7 @@ function logGenerarMes(dest){
       for(let k=1; k<=6; k++){ const j = i-k*P; if(j<0) break; const x = serie[j]; if(x===null || (semanal && fest[j] && x==='')) continue; v = x; break; }
       if(semanal && LOG_FESTIVOS_2026[f]) v = '';
       serie.push(mapa[f] ? val(f) : (v===undefined ? null : v)); fest.push(!!LOG_FESTIVOS_2026[f]);
-      if(!v || mapa[f]) continue;
+      if(!v || mapa[f] || (p.retiro && f > p.retiro)) continue;
       const c = (rotativo && logTurnoRotativo(catD, catD.find(x=>x[0]===v), f)) || catD.find(x=>x[0]===codigoPara(v, f)) || catD.find(x=>x[0]===v); if(!c) continue;
       logData.turnos.push({id:uid(), personaId:p.id, fecha:f, codigo:c[0], ini:c[1], fin:c[2], neto:c[3], desc:c[4], auto:true});
       creados++; hizo = true;
@@ -10572,7 +10580,7 @@ function renderLogisticaHE(){
   bD.style.display = nAuto ? '' : 'none'; bD.textContent = 'Borrar horario automático de '+nomMes(mes)+' ('+nAuto+')'; bD.dataset.mes = mes;
   const persMes = logPersonasMes(mes);
   document.getElementById('heLogPersonal').innerHTML = persMes.map(p=>
-    `<span class="pill" style="padding:4px 10px;">${esc(p.nombre)} <button class="ghost" data-logdelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
+    `<span class="pill" style="padding:4px 10px;"><button class="ghost" data-logeditpersona="${p.id}" style="padding:0;border:none;font:inherit;color:inherit;" title="Editar (salario, último día)">${esc(p.nombre)}${p.retiro?' <small style="color:var(--gray);">hasta '+fmtDate(p.retiro)+'</small>':''}</button> <button class="ghost" data-logdelpersona="${p.id}" style="padding:0 6px;border:none;" title="Quitar">✕</button></span>`).join('') || '<span class="hint">Aún no hay personal. Usa + Persona.</span>';
   const filas = [];
   logData.personal.forEach(p=>logCalcularSemanas(p.id, mes).forEach(w=>filas.push(w)));
   filas.sort((a,b)=>a.persona.nombre.localeCompare(b.persona.nombre) || a.lunes.localeCompare(b.lunes));
@@ -10657,6 +10665,7 @@ function renderLogisticaHE(){
     logData.turnos = logData.turnos.filter(t=>t.id!==b.dataset.logdelturno);
     await saveLogisticaHE(); renderLogisticaHE();
   }));
+  document.querySelectorAll('[data-logeditpersona]').forEach(b=>b.addEventListener('click', ()=>logAbrirPersona(b.dataset.logeditpersona)));
   document.querySelectorAll('[data-logdelpersona]').forEach(b=>b.addEventListener('click', async ()=>{
     const p = logData.personal.find(x=>x.id===b.dataset.logdelpersona);
     if(!p || !await customConfirm(`¿Quitar a ${p.nombre} de Logística? También se borrarán sus turnos registrados.`)) return;
@@ -10718,15 +10727,22 @@ document.getElementById('btnLogGuardar').addEventListener('click', async ()=>{
   renderLogisticaHE();
   showToast(n ? `${n} turno(s) registrado(s).` : 'No había turnos nuevos por registrar.');
 });
-document.getElementById('btnLogPersona').addEventListener('click', ()=>{
-  document.getElementById('heLogPNombre').value = ''; document.getElementById('heLogPSalario').value = '';
+let logPEditId = null;
+function logAbrirPersona(id){
+  const p = id ? logData.personal.find(x=>x.id===id) : null; logPEditId = p ? p.id : null;
+  document.getElementById('heLogPTit').textContent = p ? 'Editar persona de Logística' : 'Agregar persona a Logística';
+  document.getElementById('heLogPNombre').value = p ? p.nombre : ''; document.getElementById('heLogPSalario').value = p && p.salario ? p.salario : '';
+  document.getElementById('heLogPRetiro').value = p && p.retiro ? p.retiro : '';
   document.getElementById('heLogPersonaModalBg').classList.add('active');
-});
+}
+document.getElementById('btnLogPersona').addEventListener('click', ()=>logAbrirPersona(null));
 document.getElementById('btnLogPCancelar').addEventListener('click', ()=>document.getElementById('heLogPersonaModalBg').classList.remove('active'));
 document.getElementById('btnLogPGuardar').addEventListener('click', async ()=>{
   const nombre = document.getElementById('heLogPNombre').value.trim();
   if(!nombre){ showToast('Escribe el nombre.'); return; }
-  logData.personal.push({id:uid(), nombre, salario:Number(document.getElementById('heLogPSalario').value)||0});
+  const salario = Number(document.getElementById('heLogPSalario').value)||0, retiro = document.getElementById('heLogPRetiro').value || '';
+  const pe = logPEditId && logData.personal.find(x=>x.id===logPEditId);
+  if(pe) Object.assign(pe, {nombre, salario, retiro}); else logData.personal.push({id:uid(), nombre, salario, retiro});
   await saveLogisticaHE();
   document.getElementById('heLogPersonaModalBg').classList.remove('active');
   renderLogisticaHE();
@@ -11070,7 +11086,7 @@ document.getElementById('btnHorPdf').addEventListener('click', ()=>{
 /* ===== Aviso de nueva versión =====
    APP_VERSION cambia en cada publicación. La página se vuelve a descargar sin caché cada 5 minutos y al
    volver a la pestaña; si trae otra versión, muestra un aviso para actualizar. */
-const APP_VERSION = '2026-12-12-1647';
+const APP_VERSION = '2026-12-12-1652';
 (function(){
   const tag = document.createElement('div');
   tag.textContent = 'v ' + APP_VERSION;
